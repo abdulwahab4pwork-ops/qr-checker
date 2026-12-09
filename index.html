@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>QR Checker</title>
+
+  <!-- تطبيق الثيم قبل رسم الصفحة لتجنب الوميض -->
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('theme'); } catch (e) {}
+      var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    })();
+  </script>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <!-- لون شريط المتصفح، يُحدَّث من app.js حسب الوضع -->
+  <meta name="theme-color" content="#131A18">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="QR Checker">
+
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- المكتبات محلية (بدون CDN) -->
+  <script src="vendor/exceljs.min.js" defer></script>
+  <script src="vendor/jsQR.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+  <!-- ========== الشاشة الرئيسية ========== -->
+  <section class="screen" id="screen-home" data-screen="home">
+    <header class="topbar">
+      <h1 class="title">QR Checker</h1>
+      <button class="icon-btn" data-action="toggle-theme" aria-label="تبديل الوضع الليلي/النهاري">
+        <span class="theme-icon" aria-hidden="true">☾</span>
+      </button>
+    </header>
+
+    <main class="content">
+      <label class="btn btn-file" for="file-input">
+        <span aria-hidden="true">📂</span> اختيار ملف Excel
+      </label>
+      <!-- مخفي بصرياً فقط (وليس hidden) ليعمل في كل المتصفحات.
+           octet-stream: بعض مدراء الملفات في أندرويد لا يعرفون نوع xlsx -->
+      <input type="file" id="file-input" class="visually-hidden"
+             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream">
+
+      <!-- تظهر بعد اختيار الملف -->
+      <div class="card" id="file-info" hidden>
+        <p class="file-name"><span id="file-name">—</span> · <span id="row-count">0</span> صف</p>
+
+        <label class="field">
+          <span>عمود الاسم</span>
+          <select id="name-col"></select>
+        </label>
+        <label class="field">
+          <span>عمود الرمز</span>
+          <select id="qr-col"></select>
+        </label>
+        <p class="hint" id="col-hint"></p>
+      </div>
+
+      <p class="message" id="home-message" role="status" hidden></p>
+    </main>
+
+    <footer class="actions">
+      <!-- يظهر فقط إذا وُجدت جلسة سابقة غير منتهية -->
+      <button class="btn btn-secondary" id="btn-resume" data-action="resume" hidden>متابعة الجلسة السابقة</button>
+      <button class="btn btn-primary" id="btn-start" data-action="start" disabled>ابدأ المسح</button>
+    </footer>
+  </section>
+
+  <!-- ========== شاشة المسح ========== -->
+  <section class="screen" id="screen-scan" data-screen="scan" hidden>
+    <header class="counters">
+      <span class="counter counter-ok">مطابق <b id="count-matched">0</b>/<b id="count-total">0</b></span>
+      <span class="counter counter-bad">غير مسجل <b id="count-unreg">0</b></span>
+    </header>
+
+    <div class="camera">
+      <video id="video" playsinline muted autoplay></video>
+      <div class="frame" aria-hidden="true"></div>
+      <!-- رسالة خطأ الكاميرا -->
+      <div class="camera-msg" id="camera-msg" hidden>
+        <p id="camera-msg-text"></p>
+        <button class="btn btn-secondary" data-action="retry-camera">إعادة المحاولة</button>
+      </div>
+    </div>
+
+    <!-- بطاقة النتيجة: الحالة تُحدد بـ data-status = idle | ok | warn | bad | info -->
+    <div class="result" id="result" data-status="idle" role="status" aria-live="assertive">
+      <span class="result-icon" aria-hidden="true">⌖</span>
+      <div class="result-text">
+        <strong class="result-label">وجّه الكاميرا نحو رمز QR</strong>
+        <span class="result-name">المسح يعمل تلقائياً</span>
+      </div>
+    </div>
+
+    <footer class="actions actions-row">
+      <button class="btn btn-secondary" data-action="undo">تراجع</button>
+      <button class="btn btn-primary" data-action="finish">إنهاء</button>
+    </footer>
+  </section>
+
+  <!-- ========== شاشة النتائج ========== -->
+  <section class="screen" id="screen-results" data-screen="results" hidden>
+    <header class="topbar">
+      <h1 class="title">النتائج</h1>
+      <button class="icon-btn" data-action="toggle-theme" aria-label="تبديل الوضع الليلي/النهاري">
+        <span class="theme-icon" aria-hidden="true">☾</span>
+      </button>
+    </header>
+
+    <main class="content">
+      <div class="summary">
+        <div class="stat stat-ok"><b id="sum-matched">0</b><span>مطابق</span></div>
+        <div class="stat stat-warn"><b id="sum-remaining">0</b><span>متبقي</span></div>
+        <div class="stat stat-bad"><b id="sum-unreg">0</b><span>غير مسجل</span></div>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" aria-selected="true" data-tab="matched">مطابقة</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="remaining">متبقية</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="unregistered">غير مسجلة</button>
+      </div>
+
+      <ul class="list" id="list-matched" data-list="matched"><li class="empty">لا توجد عناصر</li></ul>
+      <ul class="list" id="list-remaining" data-list="remaining" hidden><li class="empty">لا توجد عناصر</li></ul>
+      <ul class="list" id="list-unregistered" data-list="unregistered" hidden><li class="empty">لا توجد عناصر</li></ul>
+
+      <p class="message" id="results-message" role="status" hidden></p>
+    </main>
+
+    <footer class="actions">
+      <button class="btn btn-primary" id="btn-save-marked" data-action="save-marked">حفظ النسخة المعلَّمة</button>
+      <button class="btn btn-secondary" id="btn-save-unreg" data-action="save-unregistered">حفظ المواد الغير مسجلة</button>
+      <div class="actions-row">
+        <button class="btn btn-ghost" data-action="back-to-scan">عودة للمسح</button>
+        <button class="btn btn-ghost" data-action="new-session">جلسة جديدة</button>
+      </div>
+    </footer>
+  </section>
+
+</body>
+</html>

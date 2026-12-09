@@ -1,0 +1,238 @@
+// قراءة ملف Excel وتخمين الأعمدة وبناء فهرس الرموز
+// (تعليم المطابق وإنشاء ملف الغير مسجل يُضافان في البرومبت 4)
+// ExcelJS محمَّل كملف محلي ومتاح عبر window.ExcelJS
+
+/** رسائل الأخطاء المعروضة للمستخدم */
+export const MSG = {
+  notXlsx: 'اختر ملف بصيغة xlsx',
+  empty: 'لم أجد بيانات في الملف',
+  broken: 'تعذّرت قراءة الملف، تأكد أنه ملف xlsx سليم',
+};
+
+/** خطأ برسالة جاهزة للعرض */
+export class UserError extends Error {}
+
+/** يتحقق أن الملف xlsx حقيقي (الامتداد + توقيع ZIP "PK") */
+export async function readFileBuffer(file) {
+  if (!/\.xlsx$/i.test(file.name)) throw new UserError(MSG.notXlsx);
+  const buffer = await file.arrayBuffer();
+  const sig = new Uint8Array(buffer, 0, Math.min(2, buffer.byteLength));
+  if (sig[0] !== 0x50 || sig[1] !== 0x4b) throw new UserError(MSG.notXlsx);
+  return buffer;
+}
+
+/** يحوّل قيمة خلية ExcelJS إلى نص مقارَن (بدون مسافات أطراف، والأرقام كنص) */
+export function cellText(v) {
+  if (v === null || v === undefined) return '';
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === 'object') {
+    if ('result' in v) return cellText(v.result);                       // صيغة: نأخذ الناتج
+    if (Array.isArray(v.richText)) return v.richText.map((t) => t.text).join('').trim();
+    if ('text' in v) return cellText(v.text);                           // رابط
+    return '';                                                          // خطأ أو صيغة بلا ناتج
+  }
+  return String(v).trim();
+}
+
+/** رقم العمود -> حرف (1 -> A، 28 -> AB) */
+export function colLetter(n) {
+  let s = '';
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+/**
+ * يقرأ الملف ويعيد جدولاً بسيطاً:
+ * { sheetName, headerRow, columns: [{col, title}], rows: [{row, cells: {col: text}}] }
+ * - الورقة: أول ورقة فيها بيانات (أو المحددة بالاسم عند الاستئناف)
+ * - صف العناوين: أول صف غير فارغ
+ */
+export async function readTable(buffer, sheetName = null) {
+  const wb = new window.ExcelJS.Workbook();
+  try {
+    await wb.xlsx.load(buffer);
+  } catch (err) {
+    console.error(err);
+    throw new UserError(MSG.broken);
+  }
+
+  const ws = (sheetName && wb.getWorksheet(sheetName))
+    || wb.worksheets.find((w) => w.actualRowCount > 0);
+  if (!ws) throw new UserError(MSG.empty);
+
+  // أول صف فيه قيمة = صف العناوين
+  let headerRow = 0;
+  ws.eachRow({ includeEmpty: false }, (row, n) => {
+    if (!headerRow && row.values.some((v) => cellText(v) !== '')) headerRow = n;
+  });
+  if (!headerRow) throw new UserError(MSG.empty);
+
+  const header = ws.getRow(headerRow);
+  const colCount = Math.max(ws.columnCount, header.cellCount);
+  const columns = [];
+  for (let c = 1; c <= colCount; c++) {
+    columns.push({ col: c, title: cellText(header.getCell(c).value) });
+  }
+
+  // صفوف البيانات: كل صف بعد العناوين فيه قيمة واحدة على الأقل
+  const rows = [];
+  ws.eachRow({ includeEmpty: false }, (row, n) => {
+    if (n <= headerRow) return;
+    const cells = {};
+    let any = false;
+    for (let c = 1; c <= colCount; c++) {
+      const t = cellText(row.getCell(c).value);
+      if (t) { cells[c] = t; any = true; }
+    }
+    if (any) rows.push({ row: n, cells });
+  });
+  if (!rows.length) throw new UserError(MSG.empty);
+
+  return { sheetName: ws.name, headerRow, columns, rows };
+}
+
+// كلمات مفتاحية لتخمين الأعمدة من العناوين (بعد التطبيع)
+const CODE_WORDS = ['qr', 'رمز', 'الرمز', 'كود', 'الكود', 'code', 'barcode', 'باركود', 'serial', 'سيريال', 'تسلسلي', 'id'];
+const NAME_WORDS = ['اسم', 'الاسم', 'name', 'item', 'ايتم', 'الايتم', 'صنف', 'الصنف', 'ماده', 'الماده', 'وصف', 'الوصف', 'description', 'product', 'منتج'];
+
+// تطبيع نص العنوان: حروف صغيرة، توحيد الألف والتاء المربوطة
+function norm(s) {
+  return s.toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+}
+
+function findCol(columns, words, exclude) {
+  // مطابقة كاملة أولاً ثم احتواء
+  const cand = columns.filter((c) => c.col !== exclude && c.title);
+  const exact = cand.find((c) => words.includes(norm(c.title).trim()));
+  if (exact) return exact.col;
+  const part = cand.find((c) => words.some((w) => norm(c.title).includes(w)));
+  return part ? part.col : null;
+}
+
+/** يخمّن عمودي الاسم والرمز. يعيد {nameCol, qrCol} */
+export function guessColumns(table) {
+  const { columns } = table;
+  const qrCol = findCol(columns, CODE_WORDS)
+    ?? (columns[1]?.col ?? columns[0].col);           // افتراضي: العمود الثاني
+  const nameCol = findCol(columns, NAME_WORDS, qrCol)
+    ?? (columns.find((c) => c.col !== qrCol)?.col ?? qrCol);
+  return { nameCol, qrCol };
+}
+
+/** فهرس الرموز: "ABC123" -> [5, 17] (أرقام الصفوف بالترتيب) */
+export function buildIndex(table, qrCol) {
+  const index = new Map();
+  for (const r of table.rows) {
+    const code = r.cells[qrCol];
+    if (!code) continue;
+    const list = index.get(code);
+    if (list) list.push(r.row);
+    else index.set(code, [r.row]);
+  }
+  return index;
+}
+
+/** عدد الصفوف التي تحمل رمزاً (المجموع الكلي في عداد المطابق) */
+export function countCoded(table, qrCol) {
+  return table.rows.reduce((n, r) => n + (r.cells[qrCol] ? 1 : 0), 0);
+}
+
+/* ===================== كتابة الملفات ===================== */
+
+export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** اسم ملف النتيجة: <اسم الأصل>_معلّم.xlsx */
+export function markedFileName(fileName) {
+  return fileName.replace(/\.xlsx$/i, '') + '_معلّم.xlsx';
+}
+export const UNREG_FILE_NAME = 'المواد الغير مسجلة.xlsx';
+
+// نسخ تنسيق خلية مجاورة (بدون تنسيق الأرقام) حتى يبدو العمود الجديد جزءاً من الجدول
+function copyLook(from, to) {
+  const { numFmt, ...style } = from.style || {};
+  to.style = JSON.parse(JSON.stringify(style));
+}
+
+/**
+ * النسخة المعلَّمة: الملف الأصلي كما هو + عمود "الحالة" بعد آخر عمود فيه بيانات.
+ * لا تُعدَّل أي خلية أصلية؛ نكتب فقط في خلايا العمود الجديد.
+ */
+export async function buildMarked(session) {
+  const wb = new window.ExcelJS.Workbook();
+  await wb.xlsx.load(session.fileBuffer.slice(0));
+  const ws = wb.getWorksheet(session.sheetName) || wb.worksheets[0];
+
+  // آخر عمود فيه قيمة في أي صف
+  let lastCol = 0;
+  ws.eachRow({ includeEmpty: false }, (row) => {
+    row.eachCell({ includeEmpty: false }, (cell, c) => {
+      if (c > lastCol && cellText(cell.value) !== '') lastCol = c;
+    });
+  });
+  const statusCol = lastCol + 1;
+
+  const head = ws.getRow(session.headerRow).getCell(statusCol);
+  head.value = 'الحالة';
+  if (lastCol) copyLook(ws.getRow(session.headerRow).getCell(lastCol), head);
+
+  for (const r of session.matchedRows) {
+    const cell = ws.getRow(r).getCell(statusCol);
+    cell.value = 'مطابق';
+    if (lastCol) copyLook(ws.getRow(r).getCell(lastCol), cell);
+  }
+
+  const column = ws.getColumn(statusCol);
+  if (!column.width) column.width = 12;
+
+  return wb.xlsx.writeBuffer();
+}
+
+/** ملف الغير مسجل: ورقة واحدة بعمودين "الرمز" و "وقت المسح" */
+export async function buildUnregistered(list) {
+  const wb = new window.ExcelJS.Workbook();
+  const ws = wb.addWorksheet('غير مسجلة', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
+  ws.columns = [
+    { header: 'الرمز', key: 'code', width: 32 },
+    { header: 'وقت المسح', key: 'time', width: 22, style: { numFmt: 'yyyy-mm-dd hh:mm:ss' } },
+  ];
+  ws.getRow(1).font = { bold: true };
+
+  for (const u of list) {
+    // ExcelJS يكتب التاريخ بتوقيت UTC، لذلك نزيح الوقت ليظهر بالتوقيت المحلي
+    const local = new Date(u.time - new Date(u.time).getTimezoneOffset() * 60000);
+    ws.addRow({ code: u.code, time: local });
+  }
+  return wb.xlsx.writeBuffer();
+}
+
+/**
+ * مشاركة الملف (الأفضل في iOS للحفظ في "الملفات")، وإذا لم تتوفر فتنزيل مباشر.
+ * يعيد 'shared' | 'downloaded' | 'cancelled'
+ */
+export async function shareOrDownload(buffer, fileName) {
+  const file = new File([buffer], fileName, { type: XLSX_MIME });
+
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: fileName });
+      return 'shared';
+    } catch (err) {
+      if (err.name === 'AbortError') return 'cancelled';   // المستخدم أغلق نافذة المشاركة
+      console.warn('share:', err);                          // نكمل بالتنزيل
+    }
+  }
+
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return 'downloaded';
+}
