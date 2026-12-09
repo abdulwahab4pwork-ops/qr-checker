@@ -287,8 +287,7 @@ async function deleteFile() {
 
   const name = [...new Set([picked?.fileName, saved?.fileName].filter(Boolean))].join('" و "');
   const progress = saved && (saved.matchedRows.length || saved.unregistered.length)
-    ? '
-سيتم حذف تقدّم المسح المحفوظ أيضاً، تأكد من حفظ النتائج أولاً.'
+    ? '\nسيتم حذف تقدّم المسح المحفوظ أيضاً، تأكد من حفظ النتائج أولاً.'
     : '';
   if (!confirm(`حذف الملف "${name}" من التطبيق؟${progress}`)) return;
 
