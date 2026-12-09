@@ -83,6 +83,7 @@ const nameSel = $('#name-col');
 const qrSel = $('#qr-col');
 const btnStart = $('#btn-start');
 const btnResume = $('#btn-resume');
+const btnDelete = $('#btn-delete-file');
 
 // الملف المختار حالياً قبل بدء الجلسة
 let picked = null;   // { fileName, buffer, table }
@@ -139,6 +140,7 @@ async function onFilePicked(file) {
     $('#file-name').textContent = file.name;
     $('#row-count').textContent = table.rows.length;
     fileInfo.hidden = false;
+    btnDelete.hidden = false;
     showMessage('');
     updateHint();
   } catch (err) {
@@ -210,6 +212,7 @@ async function createSession() {
   navigator.storage?.persist?.().catch(() => {});
   btnResume.hidden = false;
   btnResume.textContent = `متابعة الجلسة السابقة (${session.fileName})`;
+  btnDelete.hidden = false;
   enterScan(session, picked.table);
 }
 
@@ -245,6 +248,7 @@ function openHome() {
   fileInfo.hidden = true;
   btnStart.disabled = true;
   btnResume.hidden = true;
+  btnDelete.hidden = true;
   showMessage('');
 
   $('#home-title').textContent = ctx.room ? ctx.room.name : 'ملف واحد';
@@ -263,10 +267,42 @@ async function checkSaved() {
     if (saved && key === ctx.key) {
       btnResume.hidden = false;
       btnResume.textContent = `متابعة الجلسة السابقة (${saved.fileName})`;
+      btnDelete.hidden = false;
     }
   } catch (err) {
     console.warn('IndexedDB:', err);
   }
+}
+
+// حذف ملف Excel من التطبيق: الملف المختار (قبل البدء) والملف المحفوظ مع تقدّم مسحه
+async function deleteFile() {
+  if (opening) return;
+  let saved = null;
+  try {
+    saved = await peekSession(ctx.key);
+  } catch (err) {
+    console.warn('IndexedDB:', err);
+  }
+
+  const name = [...new Set([picked?.fileName, saved?.fileName].filter(Boolean))].join('" و "');
+  const progress = saved && (saved.matchedRows.length || saved.unregistered.length)
+    ? '
+سيتم حذف تقدّم المسح المحفوظ أيضاً، تأكد من حفظ النتائج أولاً.'
+    : '';
+  if (!confirm(`حذف الملف "${name}" من التطبيق؟${progress}`)) return;
+
+  try {
+    if (saved) await clearSession(ctx.key);
+  } catch (err) {
+    console.error(err);
+    return showMessage('تعذّر حذف الملف من الجهاز، أعد المحاولة', true);
+  }
+  if (state.key === ctx.key) {
+    state.session = state.table = state.index = state.rows = null;
+    files = {};
+  }
+  openHome();
+  showMessage('تم حذف الملف');
 }
 
 function homeBack() {
@@ -629,6 +665,7 @@ const actions = {
   'toggle-theme': toggleTheme,
   start: startNew,
   resume,
+  'delete-file': deleteFile,
   finish: openResults,
   undo,
   'retry-camera': openCamera,
