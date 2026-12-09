@@ -177,7 +177,6 @@ export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsh
 export function markedFileName(fileName) {
   return fileName.replace(/\.xlsx$/i, '') + '_معلّم.xlsx';
 }
-export const UNREG_FILE_NAME = 'المواد الغير مسجلة.xlsx';
 
 // نسخ تنسيق خلية مجاورة (بدون تنسيق الأرقام) حتى يبدو العمود الجديد جزءاً من الجدول
 function copyLook(from, to) {
@@ -278,6 +277,31 @@ export async function buildUnregistered(list) {
     // ExcelJS يكتب التاريخ بتوقيت UTC، لذلك نزيح الوقت ليظهر بالتوقيت المحلي
     const local = new Date(u.time - new Date(u.time).getTimezoneOffset() * 60000);
     ws.addRow({ code: u.code, time: local });
+  }
+  return wb.xlsx.writeBuffer();
+}
+
+/** ملف المطابق: الرمز + الاسم + الحالة + التاريخ + الوقت. items: [{ code, name, time }] */
+export async function buildMatched(items) {
+  const wb = new window.ExcelJS.Workbook();
+  const ws = wb.addWorksheet('مطابق', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
+  ws.columns = [
+    { header: 'الرمز', key: 'code', width: 32 },
+    { header: 'الاسم', key: 'name', width: 30 },
+    { header: 'الحالة', key: 'status', width: 12 },
+    { header: 'التاريخ', key: 'date', width: 13 },
+    { header: 'الوقت', key: 'time', width: 11 },
+  ];
+  ws.getRow(1).font = { bold: true };
+
+  for (const it of items) {
+    ws.addRow({
+      code: it.code,
+      name: it.name,
+      status: '✓ مطابق',
+      date: it.time ? localDate(it.time) : '',
+      time: it.time ? localTime(it.time) : '',
+    });
   }
   return wb.xlsx.writeBuffer();
 }

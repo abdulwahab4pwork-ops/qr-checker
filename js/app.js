@@ -3,7 +3,7 @@ import { startCamera, stopCamera, applyScan, undoLast } from './scanner.js';
 import { feedback, unlockAudio } from './feedback.js';
 import {
   readFileBuffer, readTable, guessColumns, buildIndex, countCoded, colLetter, UserError, MSG,
-  buildMarked, buildUnregistered, shareOrDownload, markedFileName, UNREG_FILE_NAME, findAddedCols,
+  buildMarked, buildUnregistered, buildMatched, shareOrDownload, markedFileName, findAddedCols,
 } from './excel.js';
 import {
   state, startSession, saveSession, loadSession, peekSession, clearSession, loadTree, saveTree,
@@ -596,8 +596,17 @@ function fillList(id, items) {
 const timeText = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const dateText = (t) => new Date(t).toLocaleDateString('en-CA');   // yyyy-mm-dd
 
+/** العناصر المطابقة بترتيب المسح (الأحدث أولاً): [{ row, code, name, time }] */
+function matchedItems(session) {
+  const times = session.matchedTimes || {};
+  return [...session.matchedRows].reverse().map((row) => {
+    const cells = state.rows.get(row) || {};
+    return { row, code: cells[session.qrCol] || '', name: cells[session.nameCol] || `صف ${row}`, time: times[row] };
+  });
+}
+
 /** يرسم جدول العناصر المطابقة (الأحدث أولاً): الرمز + الاسم + الحالة + التاريخ + الوقت */
-function fillMatched(session, times) {
+function fillMatched(items) {
   const el = (tag, text, cls) => {
     const e = document.createElement(tag);
     if (text !== undefined) e.textContent = text;
@@ -605,8 +614,7 @@ function fillMatched(session, times) {
     return e;
   };
   const box = $('#sheet-matched');
-  const rows = [...session.matchedRows].reverse();
-  if (!rows.length) {
+  if (!items.length) {
     box.replaceChildren(el('p', 'لا توجد عناصر', 'list-more'));
     return;
   }
@@ -618,12 +626,10 @@ function fillMatched(session, times) {
   tbl.tHead.append(head);
 
   const body = el('tbody');
-  rows.slice(0, LIST_LIMIT).forEach((row) => {
-    const cells = state.rows.get(row) || {};
-    const t = times[row];
+  items.slice(0, LIST_LIMIT).forEach(({ code, name, time: t }) => {
     const tr = el('tr', undefined, 'row-ok');
-    tr.append(el('td', cells[session.qrCol] || ''));
-    tr.append(el('td', cells[session.nameCol] || `صف ${row}`));
+    tr.append(el('td', code));
+    tr.append(el('td', name));
     tr.append(el('td', '✓ مطابق', 'status'));
     tr.append(el('td', t ? dateText(t) : ''));
     tr.append(el('td', t ? timeText(t) : ''));
@@ -632,8 +638,8 @@ function fillMatched(session, times) {
   tbl.append(body);
 
   box.replaceChildren(tbl);
-  if (rows.length > LIST_LIMIT) {
-    box.append(el('p', `و ${rows.length - LIST_LIMIT} عنصر آخر (موجودة في الملف المحفوظ)`, 'list-more'));
+  if (items.length > LIST_LIMIT) {
+    box.append(el('p', `و ${items.length - LIST_LIMIT} عنصر آخر (موجودة في الملف المحفوظ)`, 'list-more'));
   }
 }
 
@@ -702,23 +708,38 @@ function openResults() {
   $('#tab-unreg').textContent = `غير مطابق (${unreg.length})`;
   $('#tab-matched').textContent = `مطابق (${session.matchedRows.length})`;
   fillSheet(table, matchedSet, times);
-  fillMatched(session, times);
+  const matched = matchedItems(session);
+  fillMatched(matched);
   fillList('list-unregistered', unreg);
   selectTab('excel');
   resultsMessage('');
 
   $('#btn-save-unreg').disabled = unreg.length === 0;
+  $('#btn-save-matched').disabled = matched.length === 0;
   files = {};
   prepare('marked', () => buildMarked(session));
+  if (matched.length) prepare('matched', () => buildMatched(matched));
   if (unreg.length) prepare('unreg', () => buildUnregistered(session.unregistered));
 
   show('results');
 }
 
+/** اسم ملف النتيجة: <الدائرة> - <الغرفة> - <الحالة>.xlsx
+ *  (في وضع الملف الواحد يُستخدم اسم ملف الإكسل الأصلي بدل الدائرة والغرفة) */
+function resultFileName(status) {
+  const parts = ctx.room
+    ? [ctx.dept?.name, ctx.room.name]
+    : [state.session.fileName.replace(/\.xlsx$/i, '')];
+  // حذف الرموز الممنوعة في أسماء الملفات
+  const clean = (t) => String(t).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return [...parts, status].filter(Boolean).map(clean).join(' - ') + '.xlsx';
+}
+
 async function saveFile(kind, btn) {
   const entry = files[kind];
   if (!entry || btn.classList.contains('busy')) return;
-  const name = kind === 'marked' ? markedFileName(state.session.fileName) : UNREG_FILE_NAME;
+  const name = kind === 'marked' ? markedFileName(state.session.fileName)
+    : resultFileName(kind === 'matched' ? 'مطابق' : 'غير مطابق');
 
   // الملف لم يجهز بعد: ننتظره ثم نطلب ضغطة جديدة (حتى لا ترفض iOS المشاركة)
   if (!entry.buffer) {
@@ -730,9 +751,11 @@ async function saveFile(kind, btn) {
       resultsMessage('الملف جاهز، اضغط الزر مرة أخرى للحفظ');
     } catch {
       resultsMessage('تعذّر تجهيز الملف، أعد المحاولة', 'error');
-      prepare(kind, kind === 'marked'
-        ? () => buildMarked(state.session)
-        : () => buildUnregistered(state.session.unregistered));
+      prepare(kind, {
+        marked: () => buildMarked(state.session),
+        matched: () => buildMatched(matchedItems(state.session)),
+        unreg: () => buildUnregistered(state.session.unregistered),
+      }[kind]);
     } finally {
       btn.classList.remove('busy');
       btn.textContent = label;
@@ -766,6 +789,7 @@ const actions = {
   undo,
   'retry-camera': openCamera,
   'save-marked': () => saveFile('marked', $('#btn-save-marked')),
+  'save-matched': () => saveFile('matched', $('#btn-save-matched')),
   'save-unregistered': () => saveFile('unreg', $('#btn-save-unreg')),
   'back-to-scan': backToScan,
   'new-session': newSession,
