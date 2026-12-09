@@ -35,10 +35,86 @@
 </head>
 <body>
 
-  <!-- ========== الشاشة الرئيسية ========== -->
-  <section class="screen" id="screen-home" data-screen="home">
+  <!-- ========== اختيار الوضع (أول شاشة) ========== -->
+  <section class="screen" id="screen-mode" data-screen="mode">
     <header class="topbar">
       <h1 class="title">QR Checker</h1>
+      <button class="icon-btn" data-action="toggle-theme" aria-label="تبديل الوضع الليلي/النهاري">
+        <span class="theme-icon" aria-hidden="true">☾</span>
+      </button>
+    </header>
+
+    <main class="content">
+      <p class="hint">اختر طريقة العمل</p>
+      <button class="choice" data-action="mode-single">
+        <span class="choice-icon" aria-hidden="true">📄</span>
+        <span class="choice-text">
+          <strong>ملف واحد</strong>
+          <span>فحص ملف Excel واحد بالكامل</span>
+        </span>
+      </button>
+      <button class="choice" data-action="mode-depts">
+        <span class="choice-icon" aria-hidden="true">🏢</span>
+        <span class="choice-text">
+          <strong>دوائر وغرف</strong>
+          <span>كل دائرة فيها غرف، ولكل غرفة ملف Excel خاص بها</span>
+        </span>
+      </button>
+    </main>
+  </section>
+
+  <!-- ========== الدوائر ========== -->
+  <section class="screen" id="screen-depts" data-screen="depts" hidden>
+    <header class="topbar">
+      <button class="icon-btn" data-action="go-mode" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <h1 class="title">الدوائر</h1>
+      <button class="icon-btn" data-action="toggle-theme" aria-label="تبديل الوضع الليلي/النهاري">
+        <span class="theme-icon" aria-hidden="true">☾</span>
+      </button>
+    </header>
+
+    <main class="content">
+      <ul class="folders" id="dept-list"></ul>
+    </main>
+
+    <footer class="actions">
+      <form class="add-form" id="dept-form">
+        <input type="text" id="dept-name" placeholder="اسم الدائرة الجديدة" autocomplete="off" required>
+        <button class="btn btn-primary" type="submit">إضافة دائرة</button>
+      </form>
+    </footer>
+  </section>
+
+  <!-- ========== غرف الدائرة ========== -->
+  <section class="screen" id="screen-rooms" data-screen="rooms" hidden>
+    <header class="topbar">
+      <button class="icon-btn" data-action="go-depts" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <h1 class="title" id="rooms-title">الغرف</h1>
+      <button class="icon-btn" data-action="toggle-theme" aria-label="تبديل الوضع الليلي/النهاري">
+        <span class="theme-icon" aria-hidden="true">☾</span>
+      </button>
+    </header>
+
+    <main class="content">
+      <ul class="folders" id="room-list"></ul>
+    </main>
+
+    <footer class="actions">
+      <form class="add-form" id="room-form">
+        <input type="text" id="room-name" placeholder="اسم الغرفة الجديدة" autocomplete="off" required>
+        <button class="btn btn-primary" type="submit">إضافة غرفة</button>
+      </form>
+    </footer>
+  </section>
+
+  <!-- ========== الشاشة الرئيسية (ملف واحد، أو ملف الغرفة) ========== -->
+  <section class="screen" id="screen-home" data-screen="home" hidden>
+    <header class="topbar">
+      <button class="icon-btn" data-action="home-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <div class="title-wrap">
+        <h1 class="title" id="home-title">ملف واحد</h1>
+        <p class="subtitle" id="home-subtitle" hidden></p>
+      </div>
       <button class="icon-btn" data-action="toggle-theme" aria-label="تبديل الوضع الليلي/النهاري">
         <span class="theme-icon" aria-hidden="true">☾</span>
       </button>
@@ -113,6 +189,7 @@
   <!-- ========== شاشة النتائج ========== -->
   <section class="screen" id="screen-results" data-screen="results" hidden>
     <header class="topbar">
+      <button class="icon-btn" data-action="results-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
       <h1 class="title">النتائج</h1>
       <button class="icon-btn" data-action="toggle-theme" aria-label="تبديل الوضع الليلي/النهاري">
         <span class="theme-icon" aria-hidden="true">☾</span>

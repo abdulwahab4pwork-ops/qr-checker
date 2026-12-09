@@ -1,6 +1,8 @@
 // تشغيل الكاميرا الخلفية وحلقة المسح بـ jsQR + قواعد المطابقة
 // jsQR محمَّل كملف محلي ومتاح عبر window.jsQR
 
+import { extractCode } from './excel.js';
+
 /* ===================== الكاميرا ===================== */
 
 const SCAN_WIDTH = 640;      // تصغير الإطار قبل التحليل لتجنب سخونة الهاتف
@@ -103,7 +105,8 @@ let lastSeen = 0;
  *   changed: هل تغيّرت الجلسة (تحتاج حفظاً)
  */
 export function applyScan(state, raw) {
-  const code = String(raw).trim();
+  // إذا كان الـ QR رابطاً نأخذ الرمز منه (حتى لا يُحفظ الرابط بدل رقم المادة)
+  const code = extractCode(raw);
   if (!code) return null;
 
   // نفس الرمز ما زال أمام الكاميرا -> تجاهل (ونمدّد المهلة طالما يظهر)

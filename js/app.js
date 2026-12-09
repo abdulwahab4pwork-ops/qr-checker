@@ -5,13 +5,15 @@ import {
   readFileBuffer, readTable, guessColumns, buildIndex, countCoded, colLetter, UserError, MSG,
   buildMarked, buildUnregistered, shareOrDownload, markedFileName, UNREG_FILE_NAME,
 } from './excel.js';
-import { state, startSession, saveSession, loadSession, peekSession, clearSession } from './store.js';
+import {
+  state, startSession, saveSession, loadSession, peekSession, clearSession, loadTree, saveTree,
+} from './store.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 /* ===== التنقل بين الشاشات ===== */
-let current = 'home';
+let current = 'mode';
 
 function show(name) {
   // مغادرة شاشة المسح تعني إيقاف الكاميرا
@@ -20,7 +22,31 @@ function show(name) {
   $$('.screen').forEach((s) => { s.hidden = s.dataset.screen !== name; });
   current = name;
   window.scrollTo(0, 0);
+  syncHistory();
 }
+
+/* ===== زر الرجوع في أندرويد (وسحب الرجوع في iOS) =====
+   نضع سجلاً واحداً إضافياً في التاريخ طالما لسنا في الشاشة الأولى.
+   ضغط الرجوع يحذفه (popstate) فننفّذ رجوع التطبيق بدل الخروج، ثم يُعاد وضعه.
+   في الشاشة الأولى لا يوجد سجل إضافي، فالرجوع يغلق التطبيق كالمعتاد. */
+let ignorePop = false;
+
+function syncHistory() {
+  const guarded = history.state?.qrGuard === true;
+  if (current !== 'mode' && !guarded) {
+    history.pushState({ qrGuard: true }, '');
+  } else if (current === 'mode' && guarded) {
+    // رجعنا للشاشة الأولى بزر داخل التطبيق: نحذف السجل الإضافي
+    ignorePop = true;
+    history.back();
+  }
+}
+
+window.addEventListener('popstate', () => {
+  if (ignorePop) { ignorePop = false; return; }
+  if (current === 'mode') return;
+  goBack();
+});
 
 /* ===== الوضع الليلي/النهاري ===== */
 const media = matchMedia('(prefers-color-scheme: dark)');
@@ -44,6 +70,10 @@ media.addEventListener('change', (e) => {
   if (!localStorage.getItem('theme')) applyTheme(e.matches ? 'dark' : 'light');
 });
 applyTheme(document.documentElement.getAttribute('data-theme'));
+
+/* ===== السياق الحالي: ملف واحد أو غرفة داخل دائرة ===== */
+// key: '' للوضع الفردي، أو معرّف الغرفة (لكل غرفة جلستها وملفها)
+let ctx = { key: '', dept: null, room: null };
 
 /* ===== الشاشة الرئيسية ===== */
 const fileInput = $('#file-input');
@@ -128,6 +158,7 @@ qrSel.addEventListener('change', updateHint);
 
 // تجهيز الحالة في الذاكرة ثم الانتقال للمسح
 function enterScan(session, table) {
+  state.key = ctx.key;   // مفتاح الحفظ (الغرفة الحالية)
   state.session = session;
   state.table = table;
   state.index = buildIndex(table, session.qrCol);
@@ -148,7 +179,7 @@ async function startNew() {
   opening = true;
   try {
     // تنبيه قبل استبدال جلسة سابقة فيها تقدم
-    const old = await peekSession();
+    const old = await peekSession(ctx.key);
     if (old && (old.matchedRows.length || old.unregistered.length)
         && !confirm('توجد جلسة سابقة غير منتهية وسيتم استبدالها. متابعة؟')) return;
     await createSession();
@@ -168,12 +199,13 @@ async function createSession() {
     headerRow: picked.table.headerRow,
     nameCol: Number(nameSel.value),
     qrCol: Number(qrSel.value),
+    total: countCoded(picked.table, Number(qrSel.value)),
     matchedRows: [],
     unregistered: [],
     history: [],
     startedAt: Date.now(),
   };
-  await startSession(session);
+  await startSession(ctx.key, session);
   // طلب تخزين دائم حتى لا يحذف المتصفح الجلسة عند امتلاء المساحة
   navigator.storage?.persist?.().catch(() => {});
   btnResume.hidden = false;
@@ -186,7 +218,7 @@ async function resume() {
   opening = true;
   showMessage('جاري فتح الجلسة…');
   try {
-    const session = await loadSession();
+    const session = await loadSession(ctx.key);
     if (!session) throw new UserError('لم أجد جلسة محفوظة');
     const table = await readTable(session.fileBuffer.slice(0), session.sheetName);
     showMessage('');
@@ -201,22 +233,34 @@ async function resume() {
 
 async function newSession() {
   if (!confirm('سيتم حذف الجلسة الحالية من الجهاز. هل حفظت الملفات؟')) return;
-  await clearSession();
+  await clearSession(ctx.key);
   state.session = state.table = state.index = state.rows = null;
   files = {};
+  openHome();
+}
+
+// يفتح الشاشة الرئيسية للسياق الحالي (ملف واحد أو غرفة) بحالة نظيفة
+function openHome() {
   picked = null;
   fileInfo.hidden = true;
   btnStart.disabled = true;
   btnResume.hidden = true;
   showMessage('');
+
+  $('#home-title').textContent = ctx.room ? ctx.room.name : 'ملف واحد';
+  $('#home-subtitle').textContent = ctx.dept ? `دائرة: ${ctx.dept.name}` : '';
+  $('#home-subtitle').hidden = !ctx.dept;
+
   show('home');
+  checkSaved();
 }
 
-// إظهار زر المتابعة إذا وُجدت جلسة محفوظة
+// إظهار زر المتابعة إذا وُجدت جلسة محفوظة للسياق الحالي
 async function checkSaved() {
+  const key = ctx.key;
   try {
-    const saved = await peekSession();
-    if (saved) {
+    const saved = await peekSession(key);
+    if (saved && key === ctx.key) {
       btnResume.hidden = false;
       btnResume.textContent = `متابعة الجلسة السابقة (${saved.fileName})`;
     }
@@ -224,7 +268,171 @@ async function checkSaved() {
     console.warn('IndexedDB:', err);
   }
 }
-checkSaved();
+
+function homeBack() {
+  if (ctx.dept) openRooms(ctx.dept);
+  else show('mode');
+}
+
+/* ===== الدوائر والغرف ===== */
+let tree = { depts: [] };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+async function persistTree() {
+  try {
+    await saveTree(tree);
+  } catch (err) {
+    console.error('حفظ الدوائر:', err);
+    alert('تعذّر الحفظ على الجهاز، تأكد من وجود مساحة كافية');
+  }
+}
+
+// عنصر قائمة كالمجلد: زر فتح + زر تعديل الاسم + زر حذف
+function folderItem(icon, name, meta, onOpen, onRename, onDelete) {
+  const li = document.createElement('li');
+  li.className = 'folder';
+
+  const open = document.createElement('button');
+  open.className = 'folder-open';
+  open.innerHTML = '<span class="folder-icon" aria-hidden="true"></span>'
+    + '<span class="folder-text"><span class="folder-name"></span><span class="folder-meta"></span></span>';
+  $('.folder-icon', open).textContent = icon;
+  $('.folder-name', open).textContent = name;
+  $('.folder-meta', open).textContent = meta;
+  open.addEventListener('click', onOpen);
+
+  const tool = (label, text, fn) => {
+    const b = document.createElement('button');
+    b.className = 'folder-tool';
+    b.setAttribute('aria-label', `${label} ${name}`);
+    b.textContent = text;
+    b.addEventListener('click', fn);
+    return b;
+  };
+  li.append(open, tool('تعديل اسم', '✎', onRename), tool('حذف', '🗑', onDelete));
+  return li;
+}
+
+function emptyItem(text) {
+  const li = document.createElement('li');
+  li.className = 'empty';
+  li.textContent = text;
+  return li;
+}
+
+function askName(title, current) {
+  const name = prompt(title, current)?.trim();
+  return name && name !== current ? name : null;
+}
+
+async function openDepts() {
+  ctx = { key: '', dept: null, room: null };
+  try {
+    tree = await loadTree();
+  } catch (err) {
+    console.warn('IndexedDB:', err);
+  }
+  renderDepts();
+  show('depts');
+}
+
+function renderDepts() {
+  const ul = $('#dept-list');
+  if (!tree.depts.length) return ul.replaceChildren(emptyItem('لا توجد دوائر بعد، أضف دائرة من الأسفل'));
+
+  ul.replaceChildren(...tree.depts.map((d) => folderItem(
+    '📁', d.name, `${d.rooms.length} غرفة`,
+    () => openRooms(d),
+    async () => {
+      const name = askName('اسم الدائرة', d.name);
+      if (!name) return;
+      d.name = name;
+      await persistTree();
+      renderDepts();
+    },
+    async () => {
+      const extra = d.rooms.length ? ` وكل غرفها (${d.rooms.length}) مع ملفاتها وتقدّم المسح` : '';
+      if (!confirm(`حذف دائرة "${d.name}"${extra}؟`)) return;
+      await clearSession(...d.rooms.map((r) => r.id)).catch((err) => console.error(err));
+      tree.depts = tree.depts.filter((x) => x !== d);
+      await persistTree();
+      renderDepts();
+    },
+  )));
+}
+
+function openRooms(dept) {
+  ctx = { key: '', dept, room: null };
+  $('#rooms-title').textContent = dept.name;
+  renderRooms();
+  show('rooms');
+}
+
+function renderRooms() {
+  const dept = ctx.dept;
+  const ul = $('#room-list');
+  if (!dept.rooms.length) return ul.replaceChildren(emptyItem('لا توجد غرف بعد، أضف غرفة من الأسفل'));
+
+  const items = dept.rooms.map((r) => folderItem(
+    '🚪', r.name, 'لا يوجد ملف',
+    () => openRoom(r),
+    async () => {
+      const name = askName('اسم الغرفة', r.name);
+      if (!name) return;
+      r.name = name;
+      await persistTree();
+      renderRooms();
+    },
+    async () => {
+      if (!confirm(`حذف غرفة "${r.name}" مع ملفها وتقدّم المسح؟`)) return;
+      await clearSession(r.id).catch((err) => console.error(err));
+      dept.rooms = dept.rooms.filter((x) => x !== r);
+      await persistTree();
+      renderRooms();
+    },
+  ));
+  ul.replaceChildren(...items);
+
+  // حالة كل غرفة (اسم الملف والتقدّم) تُقرأ بعد الرسم
+  dept.rooms.forEach(async (r, i) => {
+    try {
+      const s = await peekSession(r.id);
+      if (!s || ctx.dept !== dept) return;
+      const meta = $('.folder-meta', items[i]);
+      const m = s.matchedRows.length;
+      meta.textContent = `${s.fileName} · مطابق ${m}${s.total ? '/' + s.total : ''}`
+        + (s.unregistered.length ? ` · غير مسجل ${s.unregistered.length}` : '');
+      meta.classList.toggle('done', !!s.total && m >= s.total);
+    } catch (err) {
+      console.warn('IndexedDB:', err);
+    }
+  });
+}
+
+function openRoom(room) {
+  ctx = { key: room.id, dept: ctx.dept, room };
+  openHome();
+}
+
+function addFromForm(form, input, add) {
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = input.value.trim();
+    if (!name) return;
+    input.value = '';
+    add(name);
+    await persistTree();
+  });
+}
+
+addFromForm($('#dept-form'), $('#dept-name'), (name) => {
+  tree.depts.push({ id: newId(), name, rooms: [] });
+  renderDepts();
+});
+addFromForm($('#room-form'), $('#room-name'), (name) => {
+  ctx.dept.rooms.push({ id: newId(), name });
+  renderRooms();
+});
 
 /* ===== شاشة المسح ===== */
 const video = $('#video');
@@ -270,7 +478,7 @@ function setCard(status, detail = '', label = CARD[status].label) {
 }
 
 function persist() {
-  saveSession(state.session).catch((err) => console.error('حفظ الجلسة:', err));
+  saveSession(state.key, state.session).catch((err) => console.error('حفظ الجلسة:', err));
 }
 
 // عند قراءة رمز من الكاميرا
@@ -428,6 +636,12 @@ const actions = {
   'save-unregistered': () => saveFile('unreg', $('#btn-save-unreg')),
   'back-to-scan': backToScan,
   'new-session': newSession,
+  'results-back': () => openHome(),
+  'home-back': homeBack,
+  'mode-single': () => { ctx = { key: '', dept: null, room: null }; openHome(); },
+  'mode-depts': openDepts,
+  'go-mode': () => show('mode'),
+  'go-depts': openDepts,
 };
 
 document.addEventListener('click', (e) => {
@@ -446,6 +660,18 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopCamera();
   else openCamera();
 });
+
+// ماذا يفعل الرجوع في كل شاشة (نفس أزرار → داخل التطبيق)
+function goBack() {
+  const back = {
+    depts: () => show('mode'),
+    rooms: openDepts,
+    home: homeBack,
+    scan: () => openHome(),       // الجلسة محفوظة تلقائياً، ويظهر زر المتابعة
+    results: () => openHome(),
+  };
+  (back[current] || (() => show('mode')))();
+}
 
 /* ===== تسجيل الـ Service Worker للعمل أوفلاين ===== */
 if ('serviceWorker' in navigator) {

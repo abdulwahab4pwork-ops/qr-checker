@@ -123,11 +123,39 @@ export function guessColumns(table) {
   return { nameCol, qrCol };
 }
 
+// أسماء المعاملات التي يُتوقع أن تحمل الرمز داخل رابط
+const URL_CODE_KEYS = ['code', 'qr', 'qrcode', 'qr_code', 'id', 'serial', 'sn', 'no', 'num', 'number', 'barcode', 'c', 'q', 'k'];
+
+/**
+ * يستخرج الرمز الحقيقي من نص الـ QR.
+ * إذا كان النص رابطاً (مثل https://site.com/item/12345 أو ...?code=12345) نأخذ الرمز منه،
+ * وإلا يُعاد النص كما هو.
+ */
+export function extractCode(text) {
+  const s = String(text ?? '').trim();
+  if (!/^https?:\/\//i.test(s)) return s;
+
+  let url;
+  try { url = new URL(s); } catch { return s; }
+
+  const params = [...url.searchParams].filter(([, v]) => v.trim());
+  const named = params.find(([k]) => URL_CODE_KEYS.includes(k.toLowerCase()));
+  if (named) return named[1].trim();
+  if (params.length === 1) return params[0][1].trim();
+
+  const seg = url.pathname.split('/').filter(Boolean).pop();
+  if (seg) {
+    try { return decodeURIComponent(seg).trim(); } catch { return seg.trim(); }
+  }
+  if (url.hash.length > 1) return url.hash.slice(1).trim();
+  return s;
+}
+
 /** فهرس الرموز: "ABC123" -> [5, 17] (أرقام الصفوف بالترتيب) */
 export function buildIndex(table, qrCol) {
   const index = new Map();
   for (const r of table.rows) {
-    const code = r.cells[qrCol];
+    const code = extractCode(r.cells[qrCol]);
     if (!code) continue;
     const list = index.get(code);
     if (list) list.push(r.row);

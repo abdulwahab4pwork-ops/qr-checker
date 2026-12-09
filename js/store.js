@@ -10,6 +10,7 @@ const STORE = 'kv';
 
 // الحالة الحالية في الذاكرة (مشتركة بين الشاشات)
 export const state = {
+  key: '',       // مفتاح الجلسة: '' للملف الواحد أو معرّف الغرفة
   session: null,  // انظر نموذج البيانات في TECH.md
   table: null,    // ناتج readTable في excel.js
   index: null,    // Map: الرمز -> [أرقام الصفوف]
@@ -41,14 +42,21 @@ async function run(mode, fn) {
   });
 }
 
+// مفاتيح سجلات الجلسة: الوضع الفردي يستخدم 'file' و 'session' (كما في الإصدارات السابقة)،
+// وكل غرفة تستخدم 'file:<id>' و 'session:<id>'
+function keys(key = '') {
+  return key ? { file: 'file:' + key, session: 'session:' + key } : { file: 'file', session: 'session' };
+}
+
 /** يحفظ جلسة جديدة كاملة مع الملف الأصلي */
-export async function startSession(session) {
+export async function startSession(key, session) {
   const { fileBuffer, ...rest } = session;
+  const k = keys(key);
   const db = await openDB();
   await new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(fileBuffer, 'file');
-    tx.objectStore(STORE).put(rest, 'session');
+    tx.objectStore(STORE).put(fileBuffer, k.file);
+    tx.objectStore(STORE).put(rest, k.session);
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
@@ -56,26 +64,47 @@ export async function startSession(session) {
 }
 
 /** يحفظ التقدم فقط (بدون الملف) — يُستدعى بعد كل مسح */
-export function saveSession(session) {
+export function saveSession(key, session) {
   const { fileBuffer, ...rest } = session;
-  return run('readwrite', (s) => s.put(rest, 'session'));
+  return run('readwrite', (s) => s.put(rest, keys(key).session));
 }
 
 /** يسترجع الجلسة مع الملف الأصلي، أو null إن لم توجد */
-export async function loadSession() {
-  const session = await run('readonly', (s) => s.get('session'));
+export async function loadSession(key) {
+  const k = keys(key);
+  const session = await run('readonly', (s) => s.get(k.session));
   if (!session) return null;
-  const fileBuffer = await run('readonly', (s) => s.get('file'));
+  const fileBuffer = await run('readonly', (s) => s.get(k.file));
   if (!fileBuffer) return null;
   return { ...session, fileBuffer };
 }
 
 /** بيانات الجلسة المحفوظة بدون الملف (خفيفة) أو undefined */
-export function peekSession() {
-  return run('readonly', (s) => s.get('session'));
+export function peekSession(key) {
+  return run('readonly', (s) => s.get(keys(key).session));
 }
 
-/** حذف الجلسة والملف (عند بدء جلسة جديدة) */
-export function clearSession() {
-  return run('readwrite', (s) => s.clear());
+/** حذف جلسة وملفها (لجلسة واحدة أو عدة غرف دفعة واحدة) */
+export function clearSession(...keyList) {
+  if (!keyList.length) keyList = [''];
+  return run('readwrite', (s) => {
+    let req;
+    for (const key of keyList) {
+      const k = keys(key);
+      s.delete(k.file);
+      req = s.delete(k.session);
+    }
+    return req;
+  });
+}
+
+/* ===== الدوائر والغرف =====
+   tree = { depts: [{ id, name, rooms: [{ id, name }] }] } */
+
+export async function loadTree() {
+  return (await run('readonly', (s) => s.get('tree'))) || { depts: [] };
+}
+
+export function saveTree(tree) {
+  return run('readwrite', (s) => s.put(tree, 'tree'));
 }

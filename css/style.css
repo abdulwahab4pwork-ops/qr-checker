@@ -324,3 +324,87 @@ button, select, input { font: inherit; color: inherit; }
   color: var(--text);
 }
 .btn.busy { opacity: 0.6; pointer-events: none; }
+
+/* ===== اختيار الوضع ===== */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  width: 100%;
+  min-height: 96px;
+  padding: var(--gap);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-inline-start: 6px solid var(--primary);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  text-align: start;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+.choice:active { transform: scale(0.98); }
+.choice-icon { font-size: 32px; flex: none; }
+.choice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.choice-text strong { font-size: 19px; }
+.choice-text span { color: var(--text-soft); font-size: 14px; }
+
+/* ===== العنوان مع سطر فرعي ===== */
+.topbar { gap: 12px; }
+.topbar .title, .title-wrap { flex: 1; min-width: 0; }
+.title-wrap .title { overflow-wrap: anywhere; }
+.subtitle { margin: 0; color: var(--text-soft); font-size: 14px; overflow-wrap: anywhere; }
+.icon-btn { flex: none; }
+
+/* ===== قوائم الدوائر والغرف (كالمجلدات) ===== */
+.folders { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.folder {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.folder-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px var(--gap);
+  border: 0;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+.folder-icon { font-size: 26px; flex: none; }
+.folder-text { display: flex; flex-direction: column; min-width: 0; }
+.folder-name { font-weight: 600; overflow-wrap: anywhere; }
+.folder-meta { color: var(--text-soft); font-size: 14px; overflow-wrap: anywhere; }
+.folder-meta.done { color: var(--ok); }
+.folder-tool {
+  flex: none;
+  width: 44px; height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 18px;
+  cursor: pointer;
+}
+.folder-tool:last-child { margin-inline-end: 6px; }
+.folders .empty { padding: var(--gap-lg) var(--gap); color: var(--text-soft); text-align: center; }
+
+.add-form { display: flex; gap: 8px; }
+.add-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.add-form .btn { width: auto; flex: none; }
