@@ -438,7 +438,7 @@ function renderRooms() {
       const meta = $('.folder-meta', items[i]);
       const m = s.matchedRows.length;
       meta.textContent = `${s.fileName} · مطابق ${m}${s.total ? '/' + s.total : ''}`
-        + (s.unregistered.length ? ` · غير مسجل ${s.unregistered.length}` : '');
+        + (s.unregistered.length ? ` · غير مطابق ${s.unregistered.length}` : '');
       meta.classList.toggle('done', !!s.total && m >= s.total);
     } catch (err) {
       console.warn('IndexedDB:', err);
@@ -493,7 +493,7 @@ const CARD = {
   idle: { icon: '⌖', label: 'وجّه الكاميرا نحو رمز QR' },
   ok:   { icon: '✓', label: 'مطابق' },
   warn: { icon: '!', label: 'ممسوح سابقاً' },
-  bad:  { icon: '✕', label: 'غير مسجل' },
+  bad:  { icon: '✕', label: 'غير مطابق' },
   info: { icon: '↶', label: 'تم التراجع' },
 };
 
