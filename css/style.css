@@ -327,6 +327,8 @@ button, select, input { font: inherit; color: inherit; }
   cursor: pointer;
 }
 .tab[aria-selected="true"] { background: var(--primary); color: var(--on-primary); }
+.tab-ok { color: var(--ok); }
+.tab-ok[aria-selected="true"] { background: var(--ok); color: var(--on-primary); }
 .tab-bad { color: var(--bad); }
 .tab-bad[aria-selected="true"] { background: var(--bad); color: var(--on-primary); }
 

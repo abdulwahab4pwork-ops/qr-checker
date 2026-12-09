@@ -220,11 +220,14 @@
 
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" aria-selected="true" data-tab="excel">الإكسل</button>
+        <button class="tab tab-ok" role="tab" aria-selected="false" data-tab="matched" id="tab-matched">مطابق</button>
         <button class="tab tab-bad" role="tab" aria-selected="false" data-tab="unregistered" id="tab-unreg">غير مطابق</button>
       </div>
 
       <!-- معاينة النسخة: الجدول الأصلي + الحالة والتاريخ والوقت -->
       <div class="sheet list" id="sheet-excel" data-list="excel"></div>
+      <!-- العناصر الممسوحة المطابقة: الرمز والاسم والحالة والتاريخ والوقت -->
+      <div class="sheet list" id="sheet-matched" data-list="matched" hidden></div>
       <ul class="list" id="list-unregistered" data-list="unregistered" hidden><li class="empty">لا توجد عناصر</li></ul>
 
       <p class="message" id="results-message" role="status" hidden></p>

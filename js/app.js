@@ -596,6 +596,47 @@ function fillList(id, items) {
 const timeText = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const dateText = (t) => new Date(t).toLocaleDateString('en-CA');   // yyyy-mm-dd
 
+/** يرسم جدول العناصر المطابقة (الأحدث أولاً): الرمز + الاسم + الحالة + التاريخ + الوقت */
+function fillMatched(session, times) {
+  const el = (tag, text, cls) => {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  };
+  const box = $('#sheet-matched');
+  const rows = [...session.matchedRows].reverse();
+  if (!rows.length) {
+    box.replaceChildren(el('p', 'لا توجد عناصر', 'list-more'));
+    return;
+  }
+
+  const tbl = el('table');
+  const head = el('tr');
+  ['الرمز', 'الاسم', 'الحالة', 'التاريخ', 'الوقت'].forEach((t) => head.append(el('th', t)));
+  tbl.append(el('thead'));
+  tbl.tHead.append(head);
+
+  const body = el('tbody');
+  rows.slice(0, LIST_LIMIT).forEach((row) => {
+    const cells = state.rows.get(row) || {};
+    const t = times[row];
+    const tr = el('tr', undefined, 'row-ok');
+    tr.append(el('td', cells[session.qrCol] || ''));
+    tr.append(el('td', cells[session.nameCol] || `صف ${row}`));
+    tr.append(el('td', '✓ مطابق', 'status'));
+    tr.append(el('td', t ? dateText(t) : ''));
+    tr.append(el('td', t ? timeText(t) : ''));
+    body.append(tr);
+  });
+  tbl.append(body);
+
+  box.replaceChildren(tbl);
+  if (rows.length > LIST_LIMIT) {
+    box.append(el('p', `و ${rows.length - LIST_LIMIT} عنصر آخر (موجودة في الملف المحفوظ)`, 'list-more'));
+  }
+}
+
 /** يرسم معاينة الإكسل: أعمدة الملف الأصلي + الحالة + التاريخ + الوقت (مثل النسخة المحفوظة) */
 function fillSheet(table, matchedSet, times) {
   // أعمدة الحالة/التاريخ/الوقت الموجودة في الملف تُملأ بدل إضافة أعمدة مكررة
@@ -659,7 +700,9 @@ function openResults() {
   $('#sum-remaining').textContent = remaining;
   $('#sum-unreg').textContent = unreg.length;
   $('#tab-unreg').textContent = `غير مطابق (${unreg.length})`;
+  $('#tab-matched').textContent = `مطابق (${session.matchedRows.length})`;
   fillSheet(table, matchedSet, times);
+  fillMatched(session, times);
   fillList('list-unregistered', unreg);
   selectTab('excel');
   resultsMessage('');
