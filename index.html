@@ -204,17 +204,16 @@
       <div class="summary">
         <div class="stat stat-ok"><b id="sum-matched">0</b><span>مطابق</span></div>
         <div class="stat stat-warn"><b id="sum-remaining">0</b><span>متبقي</span></div>
-        <div class="stat stat-bad"><b id="sum-unreg">0</b><span>غير مسجل</span></div>
+        <div class="stat stat-bad"><b id="sum-unreg">0</b><span>غير مطابق</span></div>
       </div>
 
       <div class="tabs" role="tablist">
-        <button class="tab" role="tab" aria-selected="true" data-tab="matched">مطابقة</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="remaining">متبقية</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="unregistered">غير مسجلة</button>
+        <button class="tab" role="tab" aria-selected="true" data-tab="excel">الإكسل</button>
+        <button class="tab tab-bad" role="tab" aria-selected="false" data-tab="unregistered" id="tab-unreg">غير مطابق</button>
       </div>
 
-      <ul class="list" id="list-matched" data-list="matched"><li class="empty">لا توجد عناصر</li></ul>
-      <ul class="list" id="list-remaining" data-list="remaining" hidden><li class="empty">لا توجد عناصر</li></ul>
+      <!-- معاينة النسخة: الجدول الأصلي + الحالة والتاريخ والوقت -->
+      <div class="sheet list" id="sheet-excel" data-list="excel"></div>
       <ul class="list" id="list-unregistered" data-list="unregistered" hidden><li class="empty">لا توجد عناصر</li></ul>
 
       <p class="message" id="results-message" role="status" hidden></p>
@@ -222,7 +221,7 @@
 
     <footer class="actions">
       <button class="btn btn-primary" id="btn-save-marked" data-action="save-marked">حفظ النسخة المعلَّمة</button>
-      <button class="btn btn-secondary" id="btn-save-unreg" data-action="save-unregistered">حفظ المواد الغير مسجلة</button>
+      <button class="btn btn-secondary" id="btn-save-unreg" data-action="save-unregistered">حفظ الرموز غير المطابقة</button>
       <div class="actions-row">
         <button class="btn btn-ghost" data-action="back-to-scan">عودة للمسح</button>
         <button class="btn btn-ghost" data-action="new-session">جلسة جديدة</button>

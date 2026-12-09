@@ -133,6 +133,7 @@ export function applyScan(state, raw) {
   const row = rows.find((r) => !session.matchedRows.includes(r));
   if (row !== undefined) {
     session.matchedRows.push(row);
+    (session.matchedTimes ||= {})[row] = now;      // تاريخ ووقت الالتقاط حسب ساعة الهاتف
     session.history.push({ type: 'match', row, code });
     return { status: 'ok', code, row, changed: true };
   }
@@ -149,6 +150,7 @@ export function undoLast(state) {
   if (last.type === 'match') {
     const i = session.matchedRows.lastIndexOf(last.row);
     if (i !== -1) session.matchedRows.splice(i, 1);
+    if (session.matchedTimes) delete session.matchedTimes[last.row];
   } else if (last.type === 'unreg') {
     const i = session.unregistered.findIndex((u) => u.code === last.code);
     if (i !== -1) session.unregistered.splice(i, 1);

@@ -290,6 +290,24 @@ button, select, input { font: inherit; color: inherit; }
   cursor: pointer;
 }
 .tab[aria-selected="true"] { background: var(--primary); color: var(--on-primary); }
+.tab-bad { color: var(--bad); }
+.tab-bad[aria-selected="true"] { background: var(--bad); color: var(--on-primary); }
+
+/* معاينة الإكسل في النتائج */
+.sheet { overflow: auto; }
+.sheet table { border-collapse: collapse; min-width: 100%; font-size: 0.9rem; }
+.sheet th, .sheet td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  border-inline-start: 1px solid var(--border);
+  text-align: start;
+  white-space: nowrap;
+}
+.sheet th { position: sticky; top: 0; background: var(--surface); font-weight: 700; z-index: 1; }
+.sheet th.added { color: var(--primary); }
+.sheet tr.row-ok td { background: var(--ok-bg); }
+.sheet td.status { color: var(--ok); font-weight: 700; }
+.sheet .list-more { padding: 12px var(--gap); color: var(--text-soft); text-align: center; margin: 0; }
 
 .list {
   flex: 1;

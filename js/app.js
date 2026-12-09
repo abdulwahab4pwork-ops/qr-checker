@@ -203,6 +203,7 @@ async function createSession() {
     qrCol: Number(qrSel.value),
     total: countCoded(picked.table, Number(qrSel.value)),
     matchedRows: [],
+    matchedTimes: {},   // رقم الصف -> وقت المسح (ساعة الهاتف)
     unregistered: [],
     history: [],
     startedAt: Date.now(),
@@ -581,6 +582,44 @@ function fillList(id, items) {
 }
 
 const timeText = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const dateText = (t) => new Date(t).toLocaleDateString('en-CA');   // yyyy-mm-dd
+
+/** يرسم معاينة الإكسل: أعمدة الملف الأصلي + الحالة + التاريخ + الوقت (مثل النسخة المحفوظة) */
+function fillSheet(table, matchedSet, times) {
+  const cols = table.columns.filter((c) => c.title || table.rows.some((r) => r.cells[c.col]));
+  const el = (tag, text, cls) => {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  };
+
+  const tbl = el('table');
+  const head = el('tr');
+  cols.forEach((c) => head.append(el('th', c.title)));
+  ['الحالة', 'التاريخ', 'الوقت'].forEach((t) => head.append(el('th', t, 'added')));
+  tbl.append(el('thead'));
+  tbl.tHead.append(head);
+
+  const body = el('tbody');
+  table.rows.slice(0, LIST_LIMIT).forEach((r) => {
+    const ok = matchedSet.has(r.row);
+    const t = times[r.row];
+    const tr = el('tr', undefined, ok ? 'row-ok' : '');
+    cols.forEach((c) => tr.append(el('td', r.cells[c.col] || '')));
+    tr.append(el('td', ok ? '✓ مطابق' : '', 'added status'));
+    tr.append(el('td', ok && t ? dateText(t) : '', 'added'));
+    tr.append(el('td', ok && t ? timeText(t) : '', 'added'));
+    body.append(tr);
+  });
+  tbl.append(body);
+
+  const box = $('#sheet-excel');
+  box.replaceChildren(tbl);
+  if (table.rows.length > LIST_LIMIT) {
+    box.append(el('p', `و ${table.rows.length - LIST_LIMIT} صف آخر (موجودة في الملف المحفوظ)`, 'list-more'));
+  }
+}
 
 // يبدأ تجهيز ملف في الخلفية ويحفظ الناتج عند اكتماله
 function prepare(kind, build) {
@@ -593,22 +632,19 @@ function prepare(kind, build) {
 function openResults() {
   const { session, table } = state;
   const qrCol = session.qrCol;
-  const codeOf = (row) => state.rows.get(row)?.[qrCol] ?? '';
   const matchedSet = new Set(session.matchedRows);
 
-  const matched = session.matchedRows.map((r) => [itemName(r), codeOf(r)]);
-  const remaining = table.rows
-    .filter((r) => r.cells[qrCol] && !matchedSet.has(r.row))
-    .map((r) => [r.cells[session.nameCol] || `صف ${r.row}`, r.cells[qrCol]]);
-  const unreg = session.unregistered.map((u) => [u.code, timeText(u.time)]);
+  const times = session.matchedTimes || {};
+  const remaining = table.rows.filter((r) => r.cells[qrCol] && !matchedSet.has(r.row)).length;
+  const unreg = session.unregistered.map((u) => [u.code, `${dateText(u.time)} ${timeText(u.time)}`]);
 
-  $('#sum-matched').textContent = matched.length;
-  $('#sum-remaining').textContent = remaining.length;
+  $('#sum-matched').textContent = session.matchedRows.length;
+  $('#sum-remaining').textContent = remaining;
   $('#sum-unreg').textContent = unreg.length;
-  fillList('list-matched', matched);
-  fillList('list-remaining', remaining);
+  $('#tab-unreg').textContent = `غير مطابق (${unreg.length})`;
+  fillSheet(table, matchedSet, times);
   fillList('list-unregistered', unreg);
-  selectTab('matched');
+  selectTab('excel');
   resultsMessage('');
 
   $('#btn-save-unreg').disabled = unreg.length === 0;
@@ -657,7 +693,7 @@ function backToScan() {
 /* ===== تبويبات النتائج ===== */
 function selectTab(name) {
   $$('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
-  $$('.list').forEach((l) => { l.hidden = l.dataset.list !== name; });
+  $$('[data-list]').forEach((l) => { l.hidden = l.dataset.list !== name; });
 }
 
 /* ===== ربط الأزرار ===== */

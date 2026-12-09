@@ -185,8 +185,20 @@ function copyLook(from, to) {
   to.style = JSON.parse(JSON.stringify(style));
 }
 
+const pad = (n) => String(n).padStart(2, '0');
+/** تاريخ محلي بصيغة yyyy-mm-dd */
+function localDate(t) {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+/** وقت محلي بصيغة hh:mm:ss (24 ساعة) */
+function localTime(t) {
+  const d = new Date(t);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 /**
- * النسخة المعلَّمة: الملف الأصلي كما هو + عمود "الحالة" بعد آخر عمود فيه بيانات.
+ * النسخة المعلَّمة: الملف الأصلي كما هو + أعمدة "الحالة" و"التاريخ" و"الوقت" بعد آخر عمود فيه بيانات.
  * لا تُعدَّل أي خلية أصلية؛ نكتب فقط في خلايا العمود الجديد.
  */
 export async function buildMarked(session) {
@@ -201,20 +213,35 @@ export async function buildMarked(session) {
       if (c > lastCol && cellText(cell.value) !== '') lastCol = c;
     });
   });
-  const statusCol = lastCol + 1;
+  // ثلاثة أعمدة جديدة: الحالة، التاريخ، الوقت
+  const added = [
+    { title: 'الحالة', width: 12 },
+    { title: 'التاريخ', width: 13 },
+    { title: 'الوقت', width: 11 },
+  ];
+  const setCell = (row, i, value) => {
+    const cell = ws.getRow(row).getCell(lastCol + 1 + i);
+    cell.value = value;
+    if (lastCol) copyLook(ws.getRow(row).getCell(lastCol), cell);
+  };
 
-  const head = ws.getRow(session.headerRow).getCell(statusCol);
-  head.value = 'الحالة';
-  if (lastCol) copyLook(ws.getRow(session.headerRow).getCell(lastCol), head);
+  added.forEach((a, i) => setCell(session.headerRow, i, a.title));
 
+  const times = session.matchedTimes || {};
   for (const r of session.matchedRows) {
-    const cell = ws.getRow(r).getCell(statusCol);
-    cell.value = 'مطابق';
-    if (lastCol) copyLook(ws.getRow(r).getCell(lastCol), cell);
+    setCell(r, 0, '✓ مطابق');
+    const t = times[r];
+    if (t) {
+      // نص جاهز بتوقيت الهاتف المحلي (حتى لا يزيحه Excel إلى UTC)
+      setCell(r, 1, localDate(t));
+      setCell(r, 2, localTime(t));
+    }
   }
 
-  const column = ws.getColumn(statusCol);
-  if (!column.width) column.width = 12;
+  added.forEach((a, i) => {
+    const column = ws.getColumn(lastCol + 1 + i);
+    if (!column.width) column.width = a.width;
+  });
 
   return wb.xlsx.writeBuffer();
 }
