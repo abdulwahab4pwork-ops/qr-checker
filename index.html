@@ -168,6 +168,17 @@
     <div class="camera">
       <video id="video" playsinline muted autoplay></video>
       <div class="frame" aria-hidden="true"></div>
+      <!-- علامة كبيرة فوق الكاميرا عند كل نتيجة: صح للمطابق، خطأ لغير المطابق -->
+      <div class="verdict" id="verdict" aria-hidden="true">
+        <svg class="verdict-ok" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46"/>
+          <path d="M28 52 L44 67 L73 36"/>
+        </svg>
+        <svg class="verdict-bad" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46"/>
+          <path d="M33 33 L67 67 M67 33 L33 67"/>
+        </svg>
+      </div>
       <!-- رسالة خطأ الكاميرا -->
       <div class="camera-msg" id="camera-msg" hidden>
         <p id="camera-msg-text"></p>

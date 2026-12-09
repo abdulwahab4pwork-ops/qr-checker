@@ -525,7 +525,20 @@ function onCode(text) {
 
   if (res.status === 'ok' || res.status === 'warn') setCard(res.status, itemName(res.row));
   else setCard('bad', res.repeat ? `${res.code} · مُسجَّل في القائمة سابقاً` : res.code);
+  if (res.status === 'ok' || res.status === 'bad') showVerdict(res.status);
   feedback(res.status);
+}
+
+// علامة صح/خطأ كبيرة فوق الكاميرا لفترة قصيرة
+const verdict = $('#verdict');
+const VERDICT_MS = 900;
+let verdictTimer = null;
+function showVerdict(status) {
+  clearTimeout(verdictTimer);
+  delete verdict.dataset.show;
+  void verdict.offsetWidth;          // إعادة تشغيل الحركة عند مسح متتالٍ
+  verdict.dataset.show = status;
+  verdictTimer = setTimeout(() => { delete verdict.dataset.show; }, VERDICT_MS);
 }
 
 function undo() {
