@@ -3,7 +3,7 @@ import { startCamera, stopCamera, applyScan, undoLast } from './scanner.js';
 import { feedback, unlockAudio } from './feedback.js';
 import {
   readFileBuffer, readTable, guessColumns, buildIndex, countCoded, colLetter, UserError, MSG,
-  buildMarked, buildUnregistered, shareOrDownload, markedFileName, UNREG_FILE_NAME,
+  buildMarked, buildUnregistered, shareOrDownload, markedFileName, UNREG_FILE_NAME, findAddedCols,
 } from './excel.js';
 import {
   state, startSession, saveSession, loadSession, peekSession, clearSession, loadTree, saveTree,
@@ -585,7 +585,10 @@ const dateText = (t) => new Date(t).toLocaleDateString('en-CA');   // yyyy-mm-dd
 
 /** يرسم معاينة الإكسل: أعمدة الملف الأصلي + الحالة + التاريخ + الوقت (مثل النسخة المحفوظة) */
 function fillSheet(table, matchedSet, times) {
-  const cols = table.columns.filter((c) => c.title || table.rows.some((r) => r.cells[c.col]));
+  // أعمدة الحالة/التاريخ/الوقت الموجودة في الملف تُملأ بدل إضافة أعمدة مكررة
+  const existing = findAddedCols(table.columns);
+  const cols = table.columns.filter((c) => !existing.includes(c.col)
+    && (c.title || table.rows.some((r) => r.cells[c.col])));
   const el = (tag, text, cls) => {
     const e = document.createElement(tag);
     if (text !== undefined) e.textContent = text;
@@ -606,9 +609,11 @@ function fillSheet(table, matchedSet, times) {
     const t = times[r.row];
     const tr = el('tr', undefined, ok ? 'row-ok' : '');
     cols.forEach((c) => tr.append(el('td', r.cells[c.col] || '')));
-    tr.append(el('td', ok ? '✓ مطابق' : '', 'added status'));
-    tr.append(el('td', ok && t ? dateText(t) : '', 'added'));
-    tr.append(el('td', ok && t ? timeText(t) : '', 'added'));
+    // للصفوف غير الممسوحة نعرض ما كان في الملف أصلاً (كما في النسخة المحفوظة)
+    const orig = (i) => (existing[i] ? r.cells[existing[i]] || '' : '');
+    tr.append(el('td', ok ? '✓ مطابق' : orig(0), 'added status'));
+    tr.append(el('td', ok && t ? dateText(t) : orig(1), 'added'));
+    tr.append(el('td', ok && t ? timeText(t) : orig(2), 'added'));
     body.append(tr);
   });
   tbl.append(body);

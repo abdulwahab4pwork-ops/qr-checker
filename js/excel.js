@@ -197,6 +197,22 @@ function localTime(t) {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+/** الأعمدة التي يكتبها التطبيق في النسخة المعلَّمة */
+export const ADDED_COLS = [
+  { title: 'الحالة', width: 12 },
+  { title: 'التاريخ', width: 13 },
+  { title: 'الوقت', width: 11 },
+];
+
+/**
+ * يبحث في عناوين الملف عن أعمدة "الحالة" و"التاريخ" و"الوقت" الموجودة مسبقاً.
+ * يعيد مصفوفة بأرقام الأعمدة بنفس ترتيب ADDED_COLS (null إذا لم يوجد العمود).
+ */
+export function findAddedCols(columns) {
+  const words = [['حاله', 'الحاله', 'status'], ['تاريخ', 'التاريخ', 'date'], ['وقت', 'الوقت', 'time']];
+  return words.map((w) => columns.find((c) => c.title && w.includes(norm(c.title).trim()))?.col ?? null);
+}
+
 /**
  * النسخة المعلَّمة: الملف الأصلي كما هو + أعمدة "الحالة" و"التاريخ" و"الوقت" بعد آخر عمود فيه بيانات.
  * لا تُعدَّل أي خلية أصلية؛ نكتب فقط في خلايا العمود الجديد.
@@ -213,19 +229,21 @@ export async function buildMarked(session) {
       if (c > lastCol && cellText(cell.value) !== '') lastCol = c;
     });
   });
-  // ثلاثة أعمدة جديدة: الحالة، التاريخ، الوقت
-  const added = [
-    { title: 'الحالة', width: 12 },
-    { title: 'التاريخ', width: 13 },
-    { title: 'الوقت', width: 11 },
-  ];
+  // أعمدة الحالة والتاريخ والوقت: إذا كانت موجودة في الملف نكتب فيها، وإلا نضيفها بعد آخر عمود
+  const header = ws.getRow(session.headerRow);
+  const headerCols = [];
+  header.eachCell({ includeEmpty: false }, (cell, c) => headerCols.push({ col: c, title: cellText(cell.value) }));
+  const existing = findAddedCols(headerCols);
+  let next = lastCol;
+  const added = ADDED_COLS.map((a, i) => ({ ...a, col: existing[i] ?? ++next, isNew: !existing[i] }));
+
   const setCell = (row, i, value) => {
-    const cell = ws.getRow(row).getCell(lastCol + 1 + i);
+    const cell = ws.getRow(row).getCell(added[i].col);
     cell.value = value;
-    if (lastCol) copyLook(ws.getRow(row).getCell(lastCol), cell);
+    if (added[i].isNew && lastCol) copyLook(ws.getRow(row).getCell(lastCol), cell);
   };
 
-  added.forEach((a, i) => setCell(session.headerRow, i, a.title));
+  added.forEach((a, i) => { if (a.isNew) setCell(session.headerRow, i, a.title); });
 
   const times = session.matchedTimes || {};
   for (const r of session.matchedRows) {
@@ -238,8 +256,8 @@ export async function buildMarked(session) {
     }
   }
 
-  added.forEach((a, i) => {
-    const column = ws.getColumn(lastCol + 1 + i);
+  added.forEach((a) => {
+    const column = ws.getColumn(a.col);
     if (!column.width) column.width = a.width;
   });
 
