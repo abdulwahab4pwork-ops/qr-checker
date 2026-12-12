@@ -456,6 +456,10 @@ button, select, input { font: inherit; color: inherit; }
 .folder-tool:last-child { margin-inline-end: 6px; }
 .folders .empty { padding: var(--gap-lg) var(--gap); color: var(--text-soft); text-align: center; }
 
+[inert] { pointer-events: none; }   /* iOS قبل 15.5 لا يدعم inert */
+.btn:has(+ input[type="file"]:focus-visible) { outline: 3px solid var(--primary); outline-offset: 2px; }
+#rooms-message { white-space: pre-line; overflow-wrap: anywhere; }
+
 .add-form { display: flex; gap: 8px; }
 .add-form input {
   flex: 1;

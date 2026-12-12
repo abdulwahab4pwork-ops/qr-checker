@@ -45,6 +45,7 @@ function syncHistory() {
 window.addEventListener('popstate', () => {
   if (ignorePop) { ignorePop = false; return; }
   if (current === 'mode') return;
+  if (importing) return syncHistory();   // لا نغادر أثناء إضافة الغرف من الفولدر
   goBack();
 });
 
@@ -88,8 +89,10 @@ const btnDelete = $('#btn-delete-file');
 // الملف المختار حالياً قبل بدء الجلسة
 let picked = null;   // { fileName, buffer, table }
 
-function showMessage(text, isError = false) {
-  const el = $('#home-message');
+// رقم آخر عملية قراءة: أي نتيجة لقراءة أقدم (أو لغرفة غادرناها) تُهمل
+let loadSeq = 0;
+
+function showMessage(text, isError = false, el = $('#home-message')) {
   el.textContent = text || '';
   el.hidden = !text;
   el.classList.toggle('error', isError);
@@ -121,7 +124,21 @@ function updateHint() {
   btnStart.disabled = coded === 0;
 }
 
+// يعرض بطاقة الملف المختار مع العمودين المقترحين
+function showPicked(fileName, buffer, table, cols) {
+  picked = { fileName, buffer, table };
+  fillSelect(nameSel, table.columns, cols.nameCol);
+  fillSelect(qrSel, table.columns, cols.qrCol);
+  $('#file-name').textContent = fileName;
+  $('#row-count').textContent = table.rows.length;
+  fileInfo.hidden = false;
+  btnDelete.hidden = false;
+  showMessage('');
+  updateHint();
+}
+
 async function onFilePicked(file) {
+  const seq = ++loadSeq;
   picked = null;
   fileInfo.hidden = true;
   btnStart.disabled = true;
@@ -132,20 +149,11 @@ async function onFilePicked(file) {
     const buffer = await readFileBuffer(file);
     // نحتفظ بنسخة من الملف قبل أن يقرأها ExcelJS (للحفظ في الجلسة كما هو)
     const table = await readTable(buffer.slice(0));
-    picked = { fileName: file.name, buffer, table };
-
-    const guess = guessColumns(table);
-    fillSelect(nameSel, table.columns, guess.nameCol);
-    fillSelect(qrSel, table.columns, guess.qrCol);
-    $('#file-name').textContent = file.name;
-    $('#row-count').textContent = table.rows.length;
-    fileInfo.hidden = false;
-    btnDelete.hidden = false;
-    showMessage('');
-    updateHint();
+    if (seq !== loadSeq) return;
+    showPicked(file.name, buffer, table, guessColumns(table));
   } catch (err) {
     console.error(err);
-    showMessage(err instanceof UserError ? err.message : MSG.broken, true);
+    if (seq === loadSeq) showMessage(err instanceof UserError ? err.message : MSG.broken, true);
   } finally {
     fileLabel.classList.remove('busy');
   }
@@ -193,21 +201,26 @@ async function startNew() {
   }
 }
 
-async function createSession() {
-  const session = {
-    fileName: picked.fileName,
-    fileBuffer: picked.buffer,
-    sheetName: picked.table.sheetName,
-    headerRow: picked.table.headerRow,
-    nameCol: Number(nameSel.value),
-    qrCol: Number(qrSel.value),
-    total: countCoded(picked.table, Number(qrSel.value)),
+// جلسة جديدة بلا أي تقدّم
+function blankSession({ fileName, buffer, table }, { nameCol, qrCol }) {
+  return {
+    fileName,
+    fileBuffer: buffer,
+    sheetName: table.sheetName,
+    headerRow: table.headerRow,
+    nameCol,
+    qrCol,
+    total: countCoded(table, qrCol),
     matchedRows: [],
     matchedTimes: {},   // رقم الصف -> وقت المسح (ساعة الهاتف)
     unregistered: [],
     history: [],
     startedAt: Date.now(),
   };
+}
+
+async function createSession() {
+  const session = blankSession(picked, { nameCol: Number(nameSel.value), qrCol: Number(qrSel.value) });
   await startSession(ctx.key, session);
   // طلب تخزين دائم حتى لا يحذف المتصفح الجلسة عند امتلاء المساحة
   navigator.storage?.persist?.().catch(() => {});
@@ -245,6 +258,7 @@ async function newSession() {
 
 // يفتح الشاشة الرئيسية للسياق الحالي (ملف واحد أو غرفة) بحالة نظيفة
 function openHome() {
+  loadSeq++;
   picked = null;
   fileInfo.hidden = true;
   btnStart.disabled = true;
@@ -265,6 +279,7 @@ async function checkSaved() {
   const key = ctx.key;
   try {
     const saved = await peekSession(key);
+    if (saved?.imported && key === ctx.key) return await showImported(key);
     if (saved && key === ctx.key) {
       btnResume.hidden = false;
       btnResume.textContent = `متابعة الجلسة السابقة (${saved.fileName})`;
@@ -272,6 +287,23 @@ async function checkSaved() {
     }
   } catch (err) {
     console.warn('IndexedDB:', err);
+  }
+}
+
+// ملف أُضيف من فولدر ولم يبدأ مسحه بعد: نعرضه كملف مختار حتى يمكن تصحيح العمودين قبل البدء
+async function showImported(key) {
+  if (picked) return;
+  const seq = ++loadSeq;
+  btnDelete.hidden = false;
+  showMessage('جاري قراءة الملف…');
+  try {
+    const s = await loadSession(key);
+    if (!s) throw new UserError(MSG.broken);
+    const table = await readTable(s.fileBuffer.slice(0), s.sheetName);
+    if (seq === loadSeq) showPicked(s.fileName, s.fileBuffer, table, s);
+  } catch (err) {
+    console.error(err);
+    if (seq === loadSeq) showMessage(err instanceof UserError ? err.message : MSG.broken, true);
   }
 }
 
@@ -400,6 +432,7 @@ function renderDepts() {
 function openRooms(dept) {
   ctx = { key: '', dept, room: null };
   $('#rooms-title').textContent = dept.name;
+  showMessage('', false, $('#rooms-message'));
   renderRooms();
   show('rooms');
 }
@@ -448,6 +481,100 @@ function renderRooms() {
 function openRoom(room) {
   ctx = { key: room.id, dept: ctx.dept, room };
   openHome();
+}
+
+/* ===== رفع فولدر الغرف: غرفة لكل ملف Excel باسم الملف ===== */
+let importing = false;
+
+// ملفات Excel في أعلى مستوى داخل الفولدر، بدون الملفات المؤقتة (~$) والمخفية
+function excelFiles(list) {
+  const depth = (f) => (f.webkitRelativePath || '').split('/').length;
+  const excel = list.filter((f) => /\.xlsx?$/i.test(f.name) && !/^(~\$|\.)/.test(f.name));
+  const top = Math.min(...excel.map(depth));
+  return excel
+    .filter((f) => depth(f) === top)
+    .sort((a, b) => a.name.localeCompare(b.name, 'ar', { numeric: true }));
+}
+
+const roomNameOf = (file) => file.name.replace(/\.xlsx?$/i, '').normalize('NFC').trim() || file.name;
+
+// يضيف ملفاً واحداً إلى الدائرة. يعيد false إذا كانت الغرفة موجودة ولها ملف
+async function importRoom(dept, file) {
+  const name = roomNameOf(file);
+  const same = dept.rooms.filter((r) => r.name.normalize('NFC') === name);
+  let room = null;
+  for (const r of same) {
+    if (!(await peekSession(r.id))) { room = r; break; }
+  }
+  if (same.length && !room) return false;
+
+  const buffer = await readFileBuffer(file);
+  const table = await readTable(buffer.slice(0));
+  const session = blankSession({ fileName: file.name, buffer, table }, guessColumns(table));
+  session.imported = true;   // العمودان مخمّنان ولم يؤكدهما المستخدم بعد
+
+  const isNew = !room;
+  room ??= { id: newId(), name };
+  await startSession(room.id, session);
+  if (isNew) {
+    dept.rooms.push(room);
+    try {
+      await saveTree(tree);
+    } catch (err) {
+      dept.rooms.pop();
+      await clearSession(room.id).catch(() => {});
+      throw err;
+    }
+  }
+  return true;
+}
+
+async function importFolder(list) {
+  const msg = $('#rooms-message');
+  const files = excelFiles(list);
+  if (!files.length) return showMessage('لم أجد ملفات Excel فيما اخترته', true, msg);
+
+  const dept = ctx.dept;
+  const locked = $$('#screen-rooms .topbar, #screen-rooms .actions, #screen-rooms .content > label, #screen-rooms .content > input, #room-list');
+  const skipped = [];
+  const failed = [];
+  let added = 0;
+
+  importing = true;
+  locked.forEach((el) => { el.setAttribute('inert', ''); });
+  $('#folder-label').classList.add('busy');
+  try {
+    // ملف بعد ملف حتى لا تمتلئ ذاكرة الهاتف
+    for (const [i, file] of files.entries()) {
+      showMessage(`جاري إضافة الغرف… ${i + 1}/${files.length}`, false, msg);
+      try {
+        if (await importRoom(dept, file)) added++;
+        else skipped.push(roomNameOf(file));
+      } catch (err) {
+        console.error(file.name, err);
+        failed.push(`${file.name}: ${err instanceof UserError ? err.message : 'تعذّرت القراءة أو الحفظ على الجهاز'}`);
+      }
+    }
+  } finally {
+    importing = false;
+    locked.forEach((el) => { el.removeAttribute('inert'); });
+    $('#folder-label').classList.remove('busy');
+  }
+  if (added) navigator.storage?.persist?.().catch(() => {});
+
+  renderRooms();
+  const lines = [`تمت إضافة ${added} من ${files.length} ملف`];
+  if (skipped.length) lines.push(`غرف موجودة مسبقاً ولها ملف (لم تتغيّر): ${skipped.join('، ')}`);
+  if (failed.length) lines.push('ملفات لم تُضف:', ...failed);
+  showMessage(lines.join('\n'), failed.length > 0, msg);
+}
+
+for (const input of [$('#folder-input'), $('#files-input')]) {
+  input.addEventListener('change', () => {
+    const list = [...input.files];   // نسخة قبل التفريغ
+    input.value = '';
+    if (list.length && !importing) importFolder(list);
+  });
 }
 
 function addFromForm(form, input, add) {

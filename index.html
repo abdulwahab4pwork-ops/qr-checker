@@ -96,6 +96,16 @@
     </header>
 
     <main class="content">
+      <label class="btn btn-file" id="folder-label" for="folder-input">
+        <span aria-hidden="true">📂</span> رفع فولدر الغرف
+      </label>
+      <input type="file" id="folder-input" class="visually-hidden" webkitdirectory multiple>
+      <!-- بديل للهواتف التي لا تدعم اختيار مجلد (آيفون قبل iOS 18.4) ولا يمكن كشفها برمجياً -->
+      <label class="btn btn-secondary" id="files-label" for="files-input">أو اختيار عدة ملفات Excel معاً</label>
+      <input type="file" id="files-input" class="visually-hidden" multiple
+             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream">
+      <p class="hint">لكل ملف Excel تُنشأ غرفة باسم الملف</p>
+      <p class="message" id="rooms-message" role="status" hidden></p>
       <ul class="folders" id="room-list"></ul>
     </main>
 
