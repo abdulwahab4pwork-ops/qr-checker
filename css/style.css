@@ -269,7 +269,7 @@ button, select, input { font: inherit; color: inherit; }
 .result[data-status="idle"] { border: 1px dashed var(--border); border-inline-start: 6px solid var(--border); }
 .result[data-status="idle"] .result-icon { background: var(--border); color: var(--text-soft); }
 .result-text { min-width: 0; }
-.result { min-height: 88px; }
+.result { min-height: 112px; }   /* يتسع للحالة + الاسم + الرمز حتى لا تتحرك الكاميرا */
 
 .camera-msg {
   position: absolute; inset: 0;
@@ -294,6 +294,7 @@ button, select, input { font: inherit; color: inherit; }
   font-size: 22px; font-weight: 700;
 }
 .result-label { display: block; font-size: 20px; }
+.result-code  { display: block; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
 .result-name  { display: block; color: var(--text-soft); overflow-wrap: anywhere; }
 
 /* ===== شاشة النتائج ===== */

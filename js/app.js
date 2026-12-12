@@ -633,7 +633,7 @@ const CARD = {
 };
 
 // يعرض حالة في بطاقة النتيجة؛ النتائج تعود للوضع الافتراضي بعد 1.5 ثانية
-function setCard(status, detail = '', label = CARD[status].label) {
+function setCard(status, detail = '', label = CARD[status].label, code = '') {
   if (status === 'idle' && isComplete()) return setCard('done', 'كل الايتمات مطابقة');
   clearTimeout(cardTimer);
   card.classList.remove('fade');
@@ -641,6 +641,8 @@ function setCard(status, detail = '', label = CARD[status].label) {
   $('.result-icon', card).textContent = CARD[status].icon;
   $('.result-label', card).textContent = label;
   $('.result-name', card).textContent = status === 'idle' ? 'المسح يعمل تلقائياً' : detail;
+  $('.result-code', card).textContent = code;   // رمز الـ QR الممسوح تحت اسم الايتم
+  $('.result-code', card).hidden = !code;
 
   if (status !== 'idle' && status !== 'done') {
     cardTimer = setTimeout(() => {
@@ -660,7 +662,7 @@ function onCode(text) {
   if (!res) return;
   if (res.changed) { persist(); updateCounters(); }
 
-  if (res.status === 'ok' || res.status === 'warn') setCard(res.status, itemName(res.row));
+  if (res.status === 'ok' || res.status === 'warn') setCard(res.status, itemName(res.row), undefined, res.code);
   else setCard('bad', res.repeat ? `${res.code} · مُسجَّل في القائمة سابقاً` : res.code);
   if (res.status === 'ok' || res.status === 'bad') showVerdict(res.status);
   feedback(res.status);
