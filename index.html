@@ -194,9 +194,15 @@
         <p id="camera-msg-text"></p>
         <button class="btn btn-secondary" data-action="retry-camera">إعادة المحاولة</button>
       </div>
+      <!-- تظهر عند اكتمال مسح كل الايتمات (الكاميرا متوقفة) -->
+      <div class="camera-msg scan-done" id="scan-done" hidden>
+        <span class="scan-done-icon" aria-hidden="true">✓</span>
+        <p><strong>اكتمل المسح</strong><br><span id="scan-done-text"></span></p>
+        <button class="btn btn-secondary" id="btn-done-rooms" data-action="home-back">عودة إلى الغرف</button>
+      </div>
     </div>
 
-    <!-- بطاقة النتيجة: الحالة تُحدد بـ data-status = idle | ok | warn | bad | info -->
+    <!-- بطاقة النتيجة: الحالة تُحدد بـ data-status = idle | ok | warn | bad | info | done -->
     <div class="result" id="result" data-status="idle" role="status" aria-live="assertive">
       <span class="result-icon" aria-hidden="true">⌖</span>
       <div class="result-text">
@@ -228,6 +234,10 @@
         <div class="stat stat-bad"><b id="sum-unreg">0</b><span>غير مطابق</span></div>
       </div>
 
+      <button class="btn btn-secondary" data-action="open-match">
+        <span aria-hidden="true">📋</span> صفحة المطابقة
+      </button>
+
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" aria-selected="true" data-tab="excel">الإكسل</button>
         <button class="tab tab-ok" role="tab" aria-selected="false" data-tab="matched" id="tab-matched">مطابق</button>
@@ -252,6 +262,24 @@
         <button class="btn btn-ghost" data-action="new-session">جلسة جديدة</button>
       </div>
     </footer>
+  </section>
+
+  <!-- ========== صفحة المطابقة: كل ايتمات الملف بترتيبها الأصلي مع حالة المسح ========== -->
+  <section class="screen" id="screen-match" data-screen="match" hidden>
+    <header class="topbar">
+      <button class="icon-btn" data-action="match-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <div class="title-wrap">
+        <h1 class="title">صفحة المطابقة</h1>
+        <p class="subtitle" id="match-subtitle"></p>
+      </div>
+      <button class="icon-btn" data-action="toggle-theme" aria-label="تبديل الوضع الليلي/النهاري">
+        <span class="theme-icon" aria-hidden="true">☾</span>
+      </button>
+    </header>
+
+    <main class="content">
+      <div class="sheet list" id="sheet-match"></div>
+    </main>
   </section>
 
 </body>

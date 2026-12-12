@@ -260,6 +260,7 @@ button, select, input { font: inherit; color: inherit; }
   transition: opacity 0.2s, transform 0.2s;
 }
 .result.fade { opacity: 0; transform: translateY(6px); }
+.result[data-status="done"],
 .result[data-status="ok"]   { --status: var(--ok);   --status-bg: var(--ok-bg); }
 .result[data-status="warn"] { --status: var(--warn); --status-bg: var(--warn-bg); }
 .result[data-status="bad"]  { --status: var(--bad);  --status-bg: var(--bad-bg); }
@@ -280,6 +281,9 @@ button, select, input { font: inherit; color: inherit; }
 }
 .camera-msg p { margin: 0; }
 .camera-msg .btn { width: auto; }
+.scan-done { background: #1F6B42; color: #fff; }
+.scan-done strong { font-size: 24px; }
+.scan-done-icon { font-size: 72px; line-height: 1; font-weight: 700; }
 .result-icon {
   display: grid; place-items: center;
   flex: none;
@@ -346,6 +350,11 @@ button, select, input { font: inherit; color: inherit; }
 .sheet th.added { color: var(--primary); }
 .sheet tr.row-ok td { background: var(--ok-bg); }
 .sheet td.status { color: var(--ok); font-weight: 700; }
+/* صفحة المطابقة: الجدول يملأ الشاشة والاسم الطويل ينزل لسطر جديد */
+#sheet-match { flex: 0 1 auto; max-height: calc(100dvh - 120px); }
+#sheet-match td { white-space: normal; overflow-wrap: anywhere; }
+#sheet-match td.status { white-space: nowrap; }
+#sheet-match tr:not(.row-ok) td.status { color: var(--warn); }
 .sheet .list-more { padding: 12px var(--gap); color: var(--text-soft); text-align: center; margin: 0; }
 
 .list {
@@ -442,7 +451,9 @@ button, select, input { font: inherit; color: inherit; }
 .folder-text { display: flex; flex-direction: column; min-width: 0; }
 .folder-name { font-weight: 600; overflow-wrap: anywhere; }
 .folder-meta { color: var(--text-soft); font-size: 14px; overflow-wrap: anywhere; }
-.folder-meta.done { color: var(--ok); }
+/* غرفة اكتمل مسح كل ايتماتها */
+.folder.done { background: var(--ok-bg); border: 2px solid var(--ok); }
+.folder.done .folder-name { color: var(--ok); }
 .folder-tool {
   flex: none;
   width: 44px; height: 44px;

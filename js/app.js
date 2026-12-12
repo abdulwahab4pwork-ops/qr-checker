@@ -469,9 +469,10 @@ function renderRooms() {
       if (!s || ctx.dept !== dept) return;
       const meta = $('.folder-meta', items[i]);
       const m = s.matchedRows.length;
-      meta.textContent = `${s.fileName} · مطابق ${m}${s.total ? '/' + s.total : ''}`
+      const done = !!s.total && m >= s.total;
+      meta.textContent = `${done ? '✓ مكتمل · ' : ''}${s.fileName} · مطابق ${m}${s.total ? '/' + s.total : ''}`
         + (s.unregistered.length ? ` · غير مطابق ${s.unregistered.length}` : '');
-      meta.classList.toggle('done', !!s.total && m >= s.total);
+      items[i].classList.toggle('done', done);
     } catch (err) {
       console.warn('IndexedDB:', err);
     }
@@ -609,6 +610,13 @@ function updateCounters() {
   $('#count-unreg').textContent = state.session.unregistered.length;
 }
 
+// هل طوبقت كل ايتمات الملف؟
+function isComplete() {
+  const { session, table } = state;
+  const total = countCoded(table, session.qrCol);
+  return total > 0 && session.matchedRows.length >= total;
+}
+
 // اسم الايتم في صف معيّن
 function itemName(row) {
   const cells = state.rows.get(row);
@@ -621,10 +629,12 @@ const CARD = {
   warn: { icon: '!', label: 'ممسوح سابقاً' },
   bad:  { icon: '✕', label: 'غير مطابق' },
   info: { icon: '↶', label: 'تم التراجع' },
+  done: { icon: '✓', label: 'اكتمل المسح' },
 };
 
 // يعرض حالة في بطاقة النتيجة؛ النتائج تعود للوضع الافتراضي بعد 1.5 ثانية
 function setCard(status, detail = '', label = CARD[status].label) {
+  if (status === 'idle' && isComplete()) return setCard('done', 'كل الايتمات مطابقة');
   clearTimeout(cardTimer);
   card.classList.remove('fade');
   card.dataset.status = status;
@@ -632,7 +642,7 @@ function setCard(status, detail = '', label = CARD[status].label) {
   $('.result-label', card).textContent = label;
   $('.result-name', card).textContent = status === 'idle' ? 'المسح يعمل تلقائياً' : detail;
 
-  if (status !== 'idle') {
+  if (status !== 'idle' && status !== 'done') {
     cardTimer = setTimeout(() => {
       card.classList.add('fade');
       cardTimer = setTimeout(() => setCard('idle'), FADE_MS);
@@ -654,6 +664,15 @@ function onCode(text) {
   else setCard('bad', res.repeat ? `${res.code} · مُسجَّل في القائمة سابقاً` : res.code);
   if (res.status === 'ok' || res.status === 'bad') showVerdict(res.status);
   feedback(res.status);
+  if (isComplete()) stopScanning();
+}
+
+// كل الايتمات مطابقة: نوقف الكاميرا ونعرض رسالة الاكتمال
+function stopScanning() {
+  stopCamera();
+  $('#scan-done-text').textContent = `${state.session.matchedRows.length} من ${countCoded(state.table, state.session.qrCol)} مطابق`;
+  $('#btn-done-rooms').hidden = !ctx.dept;
+  $('#scan-done').hidden = false;
 }
 
 // علامة صح/خطأ كبيرة فوق الكاميرا لفترة قصيرة
@@ -669,15 +688,19 @@ function showVerdict(status) {
 }
 
 function undo() {
+  const wasComplete = isComplete();
   const last = undoLast(state);
   if (!last) return setCard('info', '', 'لا يوجد مسح لإلغائه');
   persist();
   updateCounters();
   setCard('info', last.type === 'match' ? itemName(last.row) : last.code);
+  if (wasComplete && !isComplete()) openCamera();
 }
 
 async function openCamera() {
   $('#camera-msg').hidden = true;
+  $('#scan-done').hidden = true;
+  if (isComplete()) return stopScanning();
   try {
     await startCamera(video, onCode);
   } catch (err) {
@@ -812,6 +835,38 @@ function fillSheet(table, matchedSet, times) {
   }
 }
 
+/** صفحة المطابقة: كل ايتم له رمز في الملف الأصلي وبنفس ترتيبه، والحالة حسب المسح */
+function openMatch() {
+  const { session, table } = state;
+  const matchedSet = new Set(session.matchedRows);
+  const items = table.rows.filter((r) => r.cells[session.qrCol]);
+
+  const tbl = document.createElement('table');
+  const head = tbl.createTHead().insertRow();
+  ['الرمز', 'الاسم', 'الحالة'].forEach((t) => {
+    const th = document.createElement('th');
+    th.textContent = t;
+    head.append(th);
+  });
+
+  const body = tbl.createTBody();
+  items.forEach((r) => {
+    const ok = matchedSet.has(r.row);
+    const tr = body.insertRow();
+    if (ok) tr.className = 'row-ok';
+    tr.insertCell().textContent = r.cells[session.qrCol];
+    tr.insertCell().textContent = r.cells[session.nameCol] || '';
+    const status = tr.insertCell();
+    status.className = 'status';
+    status.textContent = ok ? '✓ مطابق' : 'لم يُمسح';
+  });
+
+  $('#sheet-match').replaceChildren(tbl);
+  $('#match-subtitle').textContent = `${ctx.room ? ctx.room.name + ' · ' : ''}مطابق ${matchedSet.size} من ${items.length}`;
+  show('match');
+  $('#sheet-match').scrollTop = 0;
+}
+
 // يبدأ تجهيز ملف في الخلفية ويحفظ الناتج عند اكتماله
 function prepare(kind, build) {
   const entry = { buffer: null };
@@ -921,6 +976,8 @@ const actions = {
   'back-to-scan': backToScan,
   'new-session': newSession,
   'results-back': () => openHome(),
+  'open-match': openMatch,
+  'match-back': () => show('results'),
   'home-back': homeBack,
   'mode-single': () => { ctx = { key: '', dept: null, room: null }; openHome(); },
   'mode-depts': openDepts,
@@ -953,6 +1010,7 @@ function goBack() {
     home: homeBack,
     scan: () => openHome(),       // الجلسة محفوظة تلقائياً، ويظهر زر المتابعة
     results: () => openHome(),
+    match: () => show('results'),
   };
   (back[current] || (() => show('mode')))();
 }
