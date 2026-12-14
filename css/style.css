@@ -483,3 +483,21 @@ button, select, input { font: inherit; color: inherit; }
   border-radius: var(--radius);
 }
 .add-form .btn { width: auto; flex: none; }
+
+/* ===== شاشة المسح عند تدوير الهاتف أفقياً: الكاميرا في جهة والعدادات والنتيجة والأزرار في الجهة الأخرى ===== */
+@media (orientation: landscape) and (max-height: 600px) {
+  #screen-scan {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+  }
+  #screen-scan .camera   { grid-column: 1; grid-row: 1 / -1; min-height: 0; }
+  #screen-scan .counters { grid-column: 2; grid-row: 1; }
+  #screen-scan .result   { grid-column: 2; grid-row: 2; align-self: center; }
+  #screen-scan .actions  { grid-column: 2; grid-row: 3; }
+  #screen-scan .frame    { width: auto; height: 72%; }   /* يبقى المربع داخل الكاميرا المنخفضة */
+}
