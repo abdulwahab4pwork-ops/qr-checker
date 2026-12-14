@@ -213,6 +213,27 @@ button, select, input { font: inherit; color: inherit; }
   font-size: 15px;
   pointer-events: none;
 }
+/* زر الفلاش في زاوية الكاميرا */
+.torch-btn {
+  position: absolute;
+  top: 12px; inset-inline-end: 12px;
+  z-index: 2;
+  width: 52px; height: 52px;
+  display: grid; place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.torch-btn[hidden] { display: none; }
+.torch-btn svg {
+  width: 26px; height: 26px;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round;
+}
+.torch-btn[aria-pressed="true"] { background: #FFD54A; color: #1A1A1A; }
+.torch-btn[aria-pressed="true"] svg { fill: rgb(0 0 0 / 0.15); }
 .frame, .verdict { pointer-events: none; }
 .frame {
   position: absolute;

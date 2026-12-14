@@ -192,6 +192,10 @@
       <div class="frame" aria-hidden="true"></div>
       <!-- نسبة التكبير تظهر أثناء قرص الإصبعين -->
       <div class="zoom-badge" id="zoom-badge" aria-hidden="true" hidden>1.0×</div>
+      <!-- زر الفلاش: يظهر فقط إذا كانت الكاميرا تدعمه -->
+      <button class="torch-btn" id="btn-torch" data-action="toggle-torch" aria-pressed="false" aria-label="تشغيل الفلاش" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10v4l-3 4v11a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L7 6z"/><path d="M12 13v3"/></svg>
+      </button>
       <!-- علامة كبيرة فوق الكاميرا عند كل نتيجة: صح للمطابق، خطأ لغير المطابق -->
       <div class="verdict" id="verdict" aria-hidden="true">
         <svg class="verdict-ok" viewBox="0 0 100 100">

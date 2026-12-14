@@ -1,5 +1,5 @@
 // التنقل بين الشاشات وربط الأزرار والوضع الليلي/النهاري
-import { startCamera, stopCamera, applyScan, undoLast, getZoom, setZoom } from './scanner.js';
+import { startCamera, stopCamera, applyScan, undoLast, getZoom, setZoom, hasTorch, setTorch } from './scanner.js';
 import { feedback, unlockAudio } from './feedback.js';
 import {
   readFileBuffer, readTable, guessColumns, buildIndex, countCoded, colLetter, UserError, MSG,
@@ -18,7 +18,7 @@ let current = 'mode';
 
 function show(name) {
   // مغادرة شاشة المسح تعني إيقاف الكاميرا
-  if (current === 'scan' && name !== 'scan') stopCamera();
+  if (current === 'scan' && name !== 'scan') { stopCamera(); torchWanted = false; }
 
   $$('.screen').forEach((s) => { s.hidden = s.dataset.screen !== name; });
   current = name;
@@ -733,6 +733,7 @@ function onCode(text) {
 // كل الايتمات مطابقة: نوقف الكاميرا ونعرض رسالة الاكتمال
 function stopScanning() {
   stopCamera();
+  torchBtn.hidden = true;
   $('#scan-done-text').textContent = `${state.session.matchedRows.length} من ${countCoded(state.table, state.session.qrCol)} مطابق`;
   $('#btn-done-rooms').hidden = !ctx.dept;
   $('#scan-done').hidden = false;
@@ -821,16 +822,35 @@ function undo() {
   if (wasComplete && !isComplete()) openCamera();
 }
 
+/* ===== الفلاش ===== */
+const torchBtn = $('#btn-torch');
+let torchWanted = false;     // اختيار المستخدم؛ يُعاد تطبيقه إذا أُعيد تشغيل الكاميرا (مثلاً بعد الخروج والعودة للتطبيق)
+
+function showTorch(on) {
+  torchBtn.setAttribute('aria-pressed', String(on));
+  torchBtn.setAttribute('aria-label', on ? 'إطفاء الفلاش' : 'تشغيل الفلاش');
+}
+
+async function toggleTorch() {
+  torchWanted = await setTorch(!torchWanted);
+  showTorch(torchWanted);
+}
+
 async function openCamera() {
   $('#camera-msg').hidden = true;
   $('#scan-done').hidden = true;
+  torchBtn.hidden = true;
   if (isComplete()) return stopScanning();
   try {
     await startCamera(video, onCode);
   } catch (err) {
     $('#camera-msg-text').textContent = err.message;
     $('#camera-msg').hidden = false;
+    return;
   }
+  if (current !== 'scan' || !hasTorch()) return;
+  torchBtn.hidden = false;
+  showTorch(torchWanted ? (torchWanted = await setTorch(true)) : false);
 }
 
 /* ===== شاشة النتائج ===== */
@@ -1109,6 +1129,7 @@ const actions = {
   finish: openResults,
   undo,
   'retry-camera': openCamera,
+  'toggle-torch': toggleTorch,
   'save-marked': () => saveFile('marked', $('#btn-save-marked')),
   'save-matched': () => saveFile('matched', $('#btn-save-matched')),
   'save-unregistered': () => saveFile('unreg', $('#btn-save-unreg')),
@@ -1137,7 +1158,7 @@ document.addEventListener('click', (e) => {
 // إيقاف الكاميرا عند إخفاء التطبيق، وإعادة تشغيلها عند العودة لشاشة المسح
 document.addEventListener('visibilitychange', () => {
   if (current !== 'scan') return;
-  if (document.hidden) stopCamera();
+  if (document.hidden) { stopCamera(); torchBtn.hidden = true; }
   else openCamera();
 });
 

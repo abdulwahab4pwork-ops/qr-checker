@@ -124,6 +124,7 @@ export async function startCamera(video, onCode) {
   try { await video.play(); } catch { /* autoplay+muted يكفي غالباً */ }
   tuneTrack(s.getVideoTracks()[0]);
   setupZoom(s.getVideoTracks()[0]);
+  setupTorch(s.getVideoTracks()[0]);
   await nativeReady;
 
   const loop = async () => {
@@ -201,6 +202,34 @@ async function applyNativeZoom() {
   zoomBusy = false;
 }
 
+/* ---------- الفلاش (torch) ----------
+   مدعوم غالباً في أندرويد/كروم. في الآيفون حسب إصدار iOS، وإن لم يُدعم يبقى الزر مخفياً */
+let torchTrack = null;
+let torchOn = false;
+
+function setupTorch(track) {
+  torchTrack = null;
+  torchOn = false;
+  try {
+    if (track?.getCapabilities?.().torch) torchTrack = track;
+  } catch { /* غير مدعوم */ }
+}
+
+/** هل تدعم الكاميرا الحالية الفلاش؟ */
+export function hasTorch() { return torchTrack !== null; }
+
+/** يشغّل/يطفئ الفلاش. يعيد الحالة الفعلية بعد المحاولة */
+export async function setTorch(on) {
+  if (!torchTrack) return false;
+  try {
+    await torchTrack.applyConstraints({ advanced: [{ torch: !!on }] });
+    torchOn = !!on;
+  } catch (err) {
+    console.error('تعذّر تغيير الفلاش:', err);
+  }
+  return torchOn;
+}
+
 /** إيقاف الكاميرا وحلقة المسح (track.stop) */
 export function stopCamera() {
   generation++;
@@ -213,6 +242,8 @@ export function stopCamera() {
   if (videoEl) { videoEl.srcObject = null; videoEl.style.transform = ''; videoEl = null; }
   zoomTrack = null;
   zoomNext = null;
+  torchTrack = null;          // إيقاف الـ track يطفئ الفلاش تلقائياً
+  torchOn = false;
 }
 
 // يرسم جزءاً من إطار الكاميرا على الـ canvas حسب view (انظر VIEWS)
