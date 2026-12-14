@@ -263,20 +263,32 @@ export async function buildMarked(session) {
   return wb.xlsx.writeBuffer();
 }
 
-/** ملف الغير مسجل: ورقة واحدة بعمودين "الرمز" و "وقت المسح" */
+/** ملف الغير مسجل: "الرمز" و "وقت المسح"، وإذا وُجد بعضها في غرف أخرى من نفس الدائرة
+ *  نضيف عمودي "موجود في غرفة" و "الاسم". list: [{ code, time, other?: [{room, name}] }] */
 export async function buildUnregistered(list) {
   const wb = new window.ExcelJS.Workbook();
   const ws = wb.addWorksheet('غير مسجلة', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
+  const hasOther = list.some((u) => u.other?.length);
   ws.columns = [
     { header: 'الرمز', key: 'code', width: 32 },
     { header: 'وقت المسح', key: 'time', width: 22, style: { numFmt: 'yyyy-mm-dd hh:mm:ss' } },
+    ...(hasOther ? [
+      { header: 'موجود في غرفة', key: 'room', width: 24 },
+      { header: 'الاسم', key: 'name', width: 30 },
+    ] : []),
   ];
   ws.getRow(1).font = { bold: true };
 
   for (const u of list) {
     // ExcelJS يكتب التاريخ بتوقيت UTC، لذلك نزيح الوقت ليظهر بالتوقيت المحلي
     const local = new Date(u.time - new Date(u.time).getTimezoneOffset() * 60000);
-    ws.addRow({ code: u.code, time: local });
+    const other = u.other || [];
+    ws.addRow({
+      code: u.code,
+      time: local,
+      room: other.map((x) => x.room).join('، '),
+      name: [...new Set(other.map((x) => x.name).filter(Boolean))].join('، '),
+    });
   }
   return wb.xlsx.writeBuffer();
 }

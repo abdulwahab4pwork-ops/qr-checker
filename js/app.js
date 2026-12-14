@@ -8,6 +8,7 @@ import {
 import {
   state, startSession, saveSession, loadSession, peekSession, clearSession, loadTree, saveTree,
 } from './store.js';
+import { loadOtherRooms, refreshDeptFile, removeDeptFile, roomsText } from './dept.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -173,12 +174,30 @@ function enterScan(session, table) {
   state.table = table;
   state.index = buildIndex(table, session.qrCol);
   state.rows = new Map(table.rows.map((r) => [r.row, r.cells]));   // رقم الصف -> الخلايا
+  loadOthers();
 
   $('#count-total').textContent = countCoded(table, session.qrCol);
   updateCounters();
+  showLastScan(session.lastScan);
   setCard('idle');
   show('scan');
   openCamera();
+}
+
+// ايتمات باقي غرف الدائرة (من ملف الدائرة المشترك في الخلفية): الرمز -> [{ room, name }]
+function loadOthers() {
+  const key = ctx.key;
+  state.other = new Map();
+  state.otherReady = ctx.dept && ctx.room
+    ? loadOtherRooms(ctx.dept, ctx.room.id)
+      .then((m) => { if (state.key === key) state.other = m; })
+      .catch((err) => console.error('ملف الدائرة:', err))
+    : Promise.resolve();
+}
+
+// الرموز غير المطابقة مع الغرف الأخرى التي يوجد فيها كل رمز (إن وُجدت)
+function unregItems(session = state.session) {
+  return session.unregistered.map((u) => ({ ...u, other: state.other?.get(u.code) || [] }));
 }
 
 // يمنع تنفيذ زر البدء/المتابعة مرتين بضغطتين سريعتين
@@ -227,7 +246,7 @@ async function createSession() {
   btnResume.hidden = false;
   btnResume.textContent = `متابعة الجلسة السابقة (${session.fileName})`;
   btnDelete.hidden = false;
-  enterScan(session, picked.table);
+  enterScan(session, picked.table);   // يحدّث ملف الدائرة المشترك أيضاً (loadOthers)
 }
 
 async function resume() {
@@ -253,6 +272,7 @@ async function newSession() {
   await clearSession(ctx.key);
   state.session = state.table = state.index = state.rows = null;
   files = {};
+  refreshDeptFile(ctx.dept);
   openHome();
 }
 
@@ -325,6 +345,7 @@ async function deleteFile() {
 
   try {
     if (saved) await clearSession(ctx.key);
+    if (saved) refreshDeptFile(ctx.dept);
   } catch (err) {
     console.error(err);
     return showMessage('تعذّر حذف الملف من الجهاز، أعد المحاولة', true);
@@ -422,6 +443,7 @@ function renderDepts() {
       const extra = d.rooms.length ? ` وكل غرفها (${d.rooms.length}) مع ملفاتها وتقدّم المسح` : '';
       if (!confirm(`حذف دائرة "${d.name}"${extra}؟`)) return;
       await clearSession(...d.rooms.map((r) => r.id)).catch((err) => console.error(err));
+      await removeDeptFile(d.id);
       tree.depts = tree.depts.filter((x) => x !== d);
       await persistTree();
       renderDepts();
@@ -450,6 +472,7 @@ function renderRooms() {
       if (!name) return;
       r.name = name;
       await persistTree();
+      refreshDeptFile(dept);
       renderRooms();
     },
     async () => {
@@ -457,6 +480,7 @@ function renderRooms() {
       await clearSession(r.id).catch((err) => console.error(err));
       dept.rooms = dept.rooms.filter((x) => x !== r);
       await persistTree();
+      refreshDeptFile(dept);
       renderRooms();
     },
   ));
@@ -561,7 +585,10 @@ async function importFolder(list) {
     locked.forEach((el) => { el.removeAttribute('inert'); });
     $('#folder-label').classList.remove('busy');
   }
-  if (added) navigator.storage?.persist?.().catch(() => {});
+  if (added) {
+    navigator.storage?.persist?.().catch(() => {});
+    refreshDeptFile(dept);   // ملف الدائرة المشترك يُنشأ/يُحدَّث في الخلفية
+  }
 
   renderRooms();
   const lines = [`تمت إضافة ${added} من ${files.length} ملف`];
@@ -628,6 +655,7 @@ const CARD = {
   ok:   { icon: '✓', label: 'مطابق' },
   warn: { icon: '!', label: 'ممسوح سابقاً' },
   bad:  { icon: '✕', label: 'غير مطابق' },
+  other: { icon: '✕', label: 'غير مطابق · في غرفة أخرى' },
   info: { icon: '↶', label: 'تم التراجع' },
   done: { icon: '✓', label: 'اكتمل المسح' },
 };
@@ -652,6 +680,25 @@ function setCard(status, detail = '', label = CARD[status].label, code = '') {
   }
 }
 
+/* ===== شريط آخر رمز مقروء ===== */
+const LAST_STATUS = { ok: 'مطابق', warn: 'ممسوح سابقاً', bad: 'غير مطابق', other: 'في غرفة أخرى', undone: 'تم التراجع' };
+
+function showLastScan(last) {
+  const bar = $('#last-scan');
+  bar.dataset.status = last?.status || 'none';
+  $('#last-scan-code').textContent = last?.code || '—';
+  $('#last-scan-name').textContent = last?.name || '';
+  $('#last-scan-status').textContent = last ? LAST_STATUS[last.status] || '' : '';
+  bar.classList.remove('flash');
+  if (last) { void bar.offsetWidth; bar.classList.add('flash'); }
+}
+
+// يثبّت الرمز المقروء في الشريط ويحفظه مع الجلسة (يبقى بعد الخروج والمتابعة)
+function setLastScan(code, status, name = '') {
+  state.session.lastScan = { code, status, name, time: Date.now() };
+  showLastScan(state.session.lastScan);
+}
+
 function persist() {
   saveSession(state.key, state.session).catch((err) => console.error('حفظ الجلسة:', err));
 }
@@ -660,10 +707,24 @@ function persist() {
 function onCode(text) {
   const res = applyScan(state, text);
   if (!res) return;
-  if (res.changed) { persist(); updateCounters(); }
+  if (res.changed) updateCounters();
 
-  if (res.status === 'ok' || res.status === 'warn') setCard(res.status, itemName(res.row), undefined, res.code);
-  else setCard('bad', res.repeat ? `${res.code} · مُسجَّل في القائمة سابقاً` : res.code);
+  if (res.status === 'ok' || res.status === 'warn') {
+    setCard(res.status, itemName(res.row), undefined, res.code);
+    setLastScan(res.code, res.status, itemName(res.row));
+  } else {
+    // غير موجود في هذه الغرفة: هل هو في غرفة أخرى من نفس الدائرة؟
+    const other = state.other?.get(res.code);
+    if (other?.length) {
+      const name = other.find((x) => x.name)?.name;
+      setCard('other', `${name ? name + ' · ' : ''}موجود في: ${roomsText(other)}`, undefined, res.code);
+      setLastScan(res.code, 'other', `${name ? name + ' · ' : ''}${roomsText(other)}`);
+    } else {
+      setCard('bad', res.repeat ? `${res.code} · مُسجَّل في القائمة سابقاً` : res.code);
+      setLastScan(res.code, 'bad');
+    }
+  }
+  persist();   // التقدم + آخر رمز
   if (res.status === 'ok' || res.status === 'bad') showVerdict(res.status);
   feedback(res.status);
   if (isComplete()) stopScanning();
@@ -749,6 +810,11 @@ function undo() {
   const wasComplete = isComplete();
   const last = undoLast(state);
   if (!last) return setCard('info', '', 'لا يوجد مسح لإلغائه');
+  // الشريط يعرض الرمز الملغى مشطوباً (حتى قراءة رمز جديد)
+  if (state.session.lastScan?.code === last.code) {
+    state.session.lastScan.status = 'undone';
+    showLastScan(state.session.lastScan);
+  }
   persist();
   updateCounters();
   setCard('info', last.type === 'match' ? itemName(last.row) : last.code);
@@ -933,14 +999,29 @@ function prepare(kind, build) {
   files[kind] = entry;
 }
 
-function openResults() {
+let openingResults = false;
+async function openResults() {
+  if (openingResults) return;
+  openingResults = true;
+  try {
+    await state.otherReady;   // نحتاج فهرس الغرف الأخرى لكتابة التقرير
+  } finally {
+    openingResults = false;
+  }
+  if (!state.session) return;
   const { session, table } = state;
   const qrCol = session.qrCol;
   const matchedSet = new Set(session.matchedRows);
 
   const times = session.matchedTimes || {};
   const remaining = table.rows.filter((r) => r.cells[qrCol] && !matchedSet.has(r.row)).length;
-  const unreg = session.unregistered.map((u) => [u.code, `${dateText(u.time)} ${timeText(u.time)}`]);
+  const unregList = unregItems(session);
+  const unreg = unregList.map((u) => [
+    u.code,
+    `${dateText(u.time)} ${timeText(u.time)}`
+      + (u.other.length ? ` · موجود في غرفة: ${roomsText(u.other)}` : ''),
+  ]);
+  const inOther = unregList.filter((u) => u.other.length).length;
 
   $('#sum-matched').textContent = session.matchedRows.length;
   $('#sum-remaining').textContent = remaining;
@@ -952,14 +1033,14 @@ function openResults() {
   fillMatched(matched);
   fillList('list-unregistered', unreg);
   selectTab('excel');
-  resultsMessage('');
+  resultsMessage(inOther ? `${inOther} من الرموز غير المطابقة موجودة في غرف أخرى من نفس الدائرة` : '');
 
   $('#btn-save-unreg').disabled = unreg.length === 0;
   $('#btn-save-matched').disabled = matched.length === 0;
   files = {};
   prepare('marked', () => buildMarked(session));
   if (matched.length) prepare('matched', () => buildMatched(matched));
-  if (unreg.length) prepare('unreg', () => buildUnregistered(session.unregistered));
+  if (unreg.length) prepare('unreg', () => buildUnregistered(unregList));
 
   show('results');
 }
@@ -994,7 +1075,7 @@ async function saveFile(kind, btn) {
       prepare(kind, {
         marked: () => buildMarked(state.session),
         matched: () => buildMatched(matchedItems(state.session)),
-        unreg: () => buildUnregistered(state.session.unregistered),
+        unreg: () => buildUnregistered(unregItems()),
       }[kind]);
     } finally {
       btn.classList.remove('busy');

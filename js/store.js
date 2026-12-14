@@ -108,3 +108,18 @@ export async function loadTree() {
 export function saveTree(tree) {
   return run('readwrite', (s) => s.put(tree, 'tree'));
 }
+
+/* ===== ملف الدائرة المشترك (مخفي عن الواجهة) =====
+   'dept:<id>' = { sig, buffer } حيث buffer ملف xlsx فيه ايتمات كل غرف الدائرة */
+
+export function loadDeptFile(deptId) {
+  return run('readonly', (s) => s.get('dept:' + deptId));
+}
+
+export function saveDeptFile(deptId, record) {
+  return run('readwrite', (s) => s.put(record, 'dept:' + deptId));
+}
+
+export function clearDeptFile(deptId) {
+  return run('readwrite', (s) => s.delete('dept:' + deptId));
+}

@@ -262,6 +262,38 @@ button, select, input { font: inherit; color: inherit; }
   40%, 80% { transform: translateX(10px); }
 }
 
+/* شريط آخر رمز مقروء (ثابت حتى الرمز التالي) */
+.last-scan {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  border-inline-start: 6px solid var(--status, var(--border));
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  min-height: 44px;
+}
+.last-scan[data-status="ok"]   { --status: var(--ok); --flash: var(--ok-bg); }
+.last-scan[data-status="warn"] { --status: var(--warn); --flash: var(--warn-bg); }
+.last-scan[data-status="bad"],
+.last-scan[data-status="other"] { --status: var(--bad); --flash: var(--bad-bg); }
+.last-scan[data-status="undone"] { --status: var(--text-soft); }
+.last-scan[data-status="undone"] .last-scan-body { text-decoration: line-through; opacity: 0.7; }
+.last-scan-dot {
+  flex: none; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--status, var(--border));
+}
+.last-scan-label { flex: none; color: var(--text-soft); }
+.last-scan-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.last-scan-code { font-weight: 700; overflow-wrap: anywhere; text-align: right; }
+.last-scan-name { color: var(--text-soft); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.last-scan-name:empty { display: none; }
+.last-scan-status { flex: none; font-weight: 700; color: var(--status, var(--text-soft)); font-size: 14px; }
+.last-scan.flash { animation: last-flash 0.4s ease-out; }
+@keyframes last-flash { from { background: var(--flash, var(--border)); } }
+@media (prefers-reduced-motion: reduce) { .last-scan.flash { animation: none; } }
+
 /* بطاقة النتيجة: اللون + الأيقونة + النص معاً.
    النص بلون --text على خلفية الحالة لضمان تباين 4.5:1، واللون الصريح في الحد والأيقونة */
 .result {
@@ -279,7 +311,8 @@ button, select, input { font: inherit; color: inherit; }
 .result[data-status="done"],
 .result[data-status="ok"]   { --status: var(--ok);   --status-bg: var(--ok-bg); }
 .result[data-status="warn"] { --status: var(--warn); --status-bg: var(--warn-bg); }
-.result[data-status="bad"]  { --status: var(--bad);  --status-bg: var(--bad-bg); }
+.result[data-status="bad"],
+.result[data-status="other"] { --status: var(--bad);  --status-bg: var(--bad-bg); }
 .result[data-status="idle"],
 .result[data-status="info"] { --status: var(--primary); --status-bg: var(--surface); }
 .result[data-status="idle"] { border: 1px dashed var(--border); border-inline-start: 6px solid var(--border); }
@@ -505,7 +538,7 @@ button, select, input { font: inherit; color: inherit; }
   #screen-scan {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto auto 1fr auto;
     max-width: none;
     height: 100vh;
     height: 100dvh;
@@ -513,7 +546,8 @@ button, select, input { font: inherit; color: inherit; }
   }
   #screen-scan .camera   { grid-column: 1; grid-row: 1 / -1; min-height: 0; }
   #screen-scan .counters { grid-column: 2; grid-row: 1; }
-  #screen-scan .result   { grid-column: 2; grid-row: 2; align-self: center; }
-  #screen-scan .actions  { grid-column: 2; grid-row: 3; }
+  #screen-scan .last-scan { grid-column: 2; grid-row: 2; }
+  #screen-scan .result   { grid-column: 2; grid-row: 3; align-self: center; }
+  #screen-scan .actions  { grid-column: 2; grid-row: 4; }
   #screen-scan .frame    { width: auto; height: 72%; }   /* يبقى المربع داخل الكاميرا المنخفضة */
 }

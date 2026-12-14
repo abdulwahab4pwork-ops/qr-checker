@@ -176,6 +176,17 @@
       <span class="counter counter-bad">غير مطابق <b id="count-unreg">0</b></span>
     </header>
 
+    <!-- شريط آخر رمز مقروء: يبقى ثابتاً حتى قراءة الرمز التالي -->
+    <div class="last-scan" id="last-scan" data-status="none" aria-live="polite">
+      <span class="last-scan-dot" aria-hidden="true"></span>
+      <span class="last-scan-label">آخر رمز:</span>
+      <span class="last-scan-body">
+        <bdi class="last-scan-code" id="last-scan-code">—</bdi>
+        <span class="last-scan-name" id="last-scan-name"></span>
+      </span>
+      <span class="last-scan-status" id="last-scan-status"></span>
+    </div>
+
     <div class="camera">
       <video id="video" playsinline muted autoplay></video>
       <div class="frame" aria-hidden="true"></div>
