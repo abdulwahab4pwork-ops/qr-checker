@@ -19,7 +19,7 @@ const VIEWS = [
   { crop: true, max: 1080 },
   { crop: true, max: 540 },
 ];
-const SCAN_GAP = 60;         // استراحة بين محاولتين حتى لا يسخن الهاتف
+const SCAN_GAP = 30;         // استراحة قصيرة بين محاولتين حتى لا يسخن الهاتف
 
 export const CAMERA_MSG = {
   denied: 'اسمح للتطبيق باستخدام الكاميرا من إعدادات المتصفح ثم أعد المحاولة',
@@ -60,7 +60,7 @@ const ZX_BASE = {
   tryInvert: true,
   tryDownscale: true,
   tryDenoise: true,
-  maxNumberOfSymbols: 1,
+  maxNumberOfSymbols: 4,     // كل الرموز الظاهرة، حتى لا يحجب رمزٌ ممسوح سابقاً الرمزَ الجديد
 };
 const ZX_OPTS = [
   { ...ZX_BASE, binarizer: 'LocalAverage' },
@@ -129,7 +129,7 @@ export async function startCamera(video, onCode) {
   const loop = async () => {
     if (gen !== generation) return;
     let text = null;
-    try { text = await readFrame(video); } catch (err) { console.error(err); }
+    try { text = pickCode(await readFrame(video)); } catch (err) { console.error(err); }
     if (gen !== generation) return;
     if (text !== null) onCode(text);
     timer = setTimeout(loop, SCAN_GAP);
@@ -229,21 +229,33 @@ function grab(video, vw, vh, { crop, max }) {
   c2d.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
 }
 
-// يقرأ إطاراً واحداً ويعيد نص الرمز أو null
+// بُعد مركز الرمز عن منتصف الصورة (0 = في المنتصف)؛ لترتيب الرموز حسب ما يصوّبه المستخدم
+function centerDist(points) {
+  if (!points?.length) return 1;
+  const x = points.reduce((a, p) => a + p.x, 0) / points.length;
+  const y = points.reduce((a, p) => a + p.y, 0) / points.length;
+  return Math.hypot(x / canvas.width - 0.5, y / canvas.height - 0.5);
+}
+
+const byCenter = (list) => list.sort((a, b) => a.d - b.d).map((c) => c.text);
+
+// يقرأ إطاراً واحداً ويعيد نصوص كل الرموز الظاهرة، الأقرب للمنتصف أولاً
 async function readFrame(video) {
   const vw = video.videoWidth, vh = video.videoHeight;
-  if (!vw || !vh || video.readyState < 2) return null;
+  if (!vw || !vh || video.readyState < 2) return [];
 
   const n = tick++;
   const view = n % VIEWS.length;
   grab(video, vw, vh, VIEWS[view]);
 
-  // 1) القارئ المدمج
+  // 1) القارئ المدمج: نكتفي بنتيجته إذا وجد رمزاً جديداً، وإلا نكمل بـ ZXing
+  //    (ربما يرى الرمز الممسوح سابقاً فقط ويفوته الرمز الجديد بجانبه)
   if (nativeDetector) {
     try {
       const found = await nativeDetector.detect(canvas);
-      const hit = found.find((b) => b.rawValue);
-      if (hit) return hit.rawValue;
+      const codes = byCenter(found.filter((b) => b.rawValue)
+        .map((b) => ({ text: b.rawValue, d: centerDist(b.cornerPoints) })));
+      if (codes.some(isFresh)) return codes;
     } catch { /* نكمل بـ ZXing */ }
   }
 
@@ -252,20 +264,49 @@ async function readFrame(video) {
   // 2) ZXing — بعد كل دورة كاملة على VIEWS ننتقل لطريقة binarizer الأخرى
   if (zxing) {
     const res = await zxing.readBarcodes(img, ZX_OPTS[Math.floor(n / VIEWS.length) % ZX_OPTS.length]);
-    const hit = res.find((r) => r.isValid && r.text);
-    return hit ? hit.text : null;
+    return byCenter(res.filter((r) => r.isValid && r.text).map((r) => {
+      const p = r.position;
+      return { text: r.text, d: centerDist(p && [p.topLeft, p.topRight, p.bottomLeft, p.bottomRight]) };
+    }));
   }
 
   // 3) jsQR (أثناء تحميل ZXing أو إذا فشل): يجرّب الألوان العادية والمعكوسة
   const code = window.jsQR?.(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
-  return code && code.data !== '' ? code.data : null;
+  return code && code.data !== '' ? [code.data] : [];
 }
 
 /* ===================== قواعد المطابقة ===================== */
 
 const REPEAT_MS = 1500;      // تجاهل نفس الرمز إذا ظهر خلال آخر ثانية ونصف
-let lastCode = null;
-let lastSeen = 0;
+// الرموز التي ما زالت أمام الكاميرا: code -> آخر مرة ظهر فيها.
+// لكل رمز مهلته الخاصة، حتى لا يمنع رمزٌ ممسوح ما زال ظاهراً مسحَ رمز جديد بجانبه
+const recent = new Map();
+
+// هل الرمز جديد (ليس ممسوحاً قبل لحظات وما زال ظاهراً)؟
+function isFresh(raw) {
+  const code = extractCode(raw);
+  if (!code) return false;
+  const t = recent.get(code);
+  return t === undefined || Date.now() - t >= REPEAT_MS;
+}
+
+/**
+ * من الرموز الظاهرة في الإطار (الأقرب للمنتصف أولاً) يختار أول رمز جديد.
+ * الرموز الممسوحة قبل لحظات وما زالت ظاهرة تُمدَّد مهلتها وتُتجاهل.
+ */
+function pickCode(raws) {
+  const now = Date.now();
+  for (const [c, t] of recent) if (now - t >= REPEAT_MS) recent.delete(c);
+  let pick = null;
+  for (const raw of raws) {
+    const code = extractCode(raw);
+    if (!code) continue;
+    if (recent.has(code)) recent.set(code, now);     // ما زال أمام الكاميرا
+    else if (pick === null) pick = raw;
+  }
+  if (pick !== null) recent.set(extractCode(pick), now);
+  return pick;
+}
 
 /**
  * يطبّق قواعد CONCEPT.md على رمز ممسوح ويعدّل الجلسة.
@@ -278,12 +319,8 @@ export function applyScan(state, raw) {
   const code = extractCode(raw);
   if (!code) return null;
 
-  // نفس الرمز ما زال أمام الكاميرا -> تجاهل (ونمدّد المهلة طالما يظهر)
+  // تكرار نفس الرمز وهو أمام الكاميرا يُصفّى مسبقاً في pickCode
   const now = Date.now();
-  const repeated = code === lastCode && now - lastSeen < REPEAT_MS;
-  lastCode = code;
-  lastSeen = now;
-  if (repeated) return null;
 
   const { session, index } = state;
   const rows = index.get(code);
@@ -327,7 +364,6 @@ export function undoLast(state) {
 
   // الرمز الملغى غالباً ما زال أمام الكاميرا: نتجاهله حتى يبتعد ثانية ونصف
   // (وإلا يُمسح مرة أخرى فوراً ويُلغي التراجع)
-  lastCode = last.code ?? null;
-  lastSeen = Date.now();
+  if (last.code) recent.set(last.code, Date.now());
   return last;
 }
