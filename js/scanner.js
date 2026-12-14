@@ -123,6 +123,7 @@ export async function startCamera(video, onCode) {
   video.srcObject = s;
   try { await video.play(); } catch { /* autoplay+muted يكفي غالباً */ }
   tuneTrack(s.getVideoTracks()[0]);
+  setupZoom(s.getVideoTracks()[0]);
   await nativeReady;
 
   const loop = async () => {
@@ -148,6 +149,58 @@ function tuneTrack(track) {
   } catch { /* غير مدعوم */ }
 }
 
+/* ---------- التكبير والتصغير (قرص الإصبعين) ----------
+   إذا دعمت الكاميرا التكبير (zoom) نستخدم تكبيرها الحقيقي (أوضح للرموز البعيدة).
+   وإلا تكبير رقمي: نكبّر الفيديو بالـ CSS ونحلّل نفس الجزء الظاهر فقط */
+const DIGITAL_MAX = 4;
+let zoomTrack = null;        // track الكاميرا إذا كانت تدعم zoom
+let zoom = { min: 1, max: DIGITAL_MAX, value: 1, native: false };
+let digitalZoom = 1;         // نسبة القصّ الرقمي من الإطار عند التحليل
+let zoomBusy = false, zoomNext = null;
+
+function setupZoom(track) {
+  zoomTrack = null;
+  digitalZoom = 1;
+  zoom = { min: 1, max: DIGITAL_MAX, value: 1, native: false };
+  try {
+    const caps = track?.getCapabilities?.() || {};
+    if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+      const cur = track.getSettings?.().zoom ?? caps.zoom.min;
+      zoomTrack = track;
+      zoom = { min: caps.zoom.min, max: caps.zoom.max, value: cur, native: true };
+    }
+  } catch { /* غير مدعوم: تكبير رقمي */ }
+  if (videoEl) videoEl.style.transform = '';
+}
+
+/** حالة التكبير الحالية: { min, max, value, native } */
+export function getZoom() { return { ...zoom }; }
+
+/** يضبط التكبير (يُقصّ ضمن الحدود). يعيد القيمة المطبّقة */
+export function setZoom(value) {
+  const v = Math.min(zoom.max, Math.max(zoom.min, value));
+  zoom.value = v;
+  if (zoom.native) {
+    // نطبّق آخر قيمة فقط حتى لا تتراكم الطلبات أثناء حركة الإصبعين
+    zoomNext = v;
+    if (!zoomBusy) applyNativeZoom();
+  } else {
+    digitalZoom = v;
+    if (videoEl) videoEl.style.transform = v > 1 ? `scale(${v})` : '';
+  }
+  return v;
+}
+
+async function applyNativeZoom() {
+  zoomBusy = true;
+  while (zoomNext !== null && zoomTrack) {
+    const v = zoomNext;
+    zoomNext = null;
+    try { await zoomTrack.applyConstraints({ advanced: [{ zoom: v }] }); } catch { /* تجاهل */ }
+  }
+  zoomBusy = false;
+}
+
 /** إيقاف الكاميرا وحلقة المسح (track.stop) */
 export function stopCamera() {
   generation++;
@@ -157,17 +210,18 @@ export function stopCamera() {
     stream.getTracks().forEach((t) => t.stop());
     stream = null;
   }
-  if (videoEl) { videoEl.srcObject = null; videoEl = null; }
+  if (videoEl) { videoEl.srcObject = null; videoEl.style.transform = ''; videoEl = null; }
+  zoomTrack = null;
+  zoomNext = null;
 }
 
 // يرسم جزءاً من إطار الكاميرا على الـ canvas حسب view (انظر VIEWS)
+// مع التكبير الرقمي نحلّل الجزء الأوسط الظاهر على الشاشة فقط
 function grab(video, vw, vh, { crop, max }) {
-  let sx = 0, sy = 0, sw = vw, sh = vh;
-  if (crop) {
-    sw = sh = Math.round(Math.min(vw, vh) * CROP_RATIO);
-    sx = Math.round((vw - sw) / 2);
-    sy = Math.round((vh - sh) / 2);
-  }
+  let sw = vw / digitalZoom, sh = vh / digitalZoom;
+  if (crop) sw = sh = Math.min(sw, sh) * CROP_RATIO;
+  sw = Math.round(sw); sh = Math.round(sh);
+  const sx = Math.round((vw - sw) / 2), sy = Math.round((vh - sh) / 2);
   const scale = Math.min(1, max / Math.max(sw, sh));
   const w = Math.round(sw * scale), h = Math.round(sh * scale);
   if (canvas.width !== w) canvas.width = w;

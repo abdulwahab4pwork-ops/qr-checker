@@ -1,5 +1,5 @@
 // التنقل بين الشاشات وربط الأزرار والوضع الليلي/النهاري
-import { startCamera, stopCamera, applyScan, undoLast } from './scanner.js';
+import { startCamera, stopCamera, applyScan, undoLast, getZoom, setZoom } from './scanner.js';
 import { feedback, unlockAudio } from './feedback.js';
 import {
   readFileBuffer, readTable, guessColumns, buildIndex, countCoded, colLetter, UserError, MSG,
@@ -688,6 +688,62 @@ function showVerdict(status) {
   verdict.dataset.show = status;
   verdictTimer = setTimeout(() => { delete verdict.dataset.show; }, VERDICT_MS);
 }
+
+/* ===== تكبير/تصغير الكاميرا بقرص الإصبعين ===== */
+const cameraBox = $('.camera');
+const zoomBadge = $('#zoom-badge');
+const pointers = new Map();          // الأصابع الملامسة للشاشة: id -> {x, y}
+let pinch = null;                    // { dist, zoom } عند بداية القرص
+let badgeTimer = null;
+let wasPinch = false;                // اللمسة الحالية كانت قرصاً (لا تُحسب نقرة)
+
+const fingerDist = () => {
+  const [a, b] = [...pointers.values()];
+  return Math.hypot(a.x - b.x, a.y - b.y);
+};
+
+function showZoom(value) {
+  const z = getZoom();
+  // نعرض النسبة بالنسبة لأقل تكبير (1×) حتى لو كانت الكاميرا تبدأ من رقم آخر
+  zoomBadge.textContent = `${(value / z.min).toFixed(1)}×`;
+  zoomBadge.hidden = false;
+  clearTimeout(badgeTimer);
+  badgeTimer = setTimeout(() => { zoomBadge.hidden = true; }, 1200);
+}
+
+cameraBox.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch' || e.target.closest('button')) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) { pinch = { dist: fingerDist(), zoom: getZoom().value }; wasPinch = true; }
+});
+
+cameraBox.addEventListener('pointermove', (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size !== 2 || !pinch || pinch.dist < 10) return;
+  e.preventDefault();
+  showZoom(setZoom(pinch.zoom * (fingerDist() / pinch.dist)));
+});
+
+const endPointer = (e) => {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinch = null;
+};
+cameraBox.addEventListener('pointerup', endPointer);
+cameraBox.addEventListener('pointercancel', endPointer);
+
+// نقرتان سريعتان تعيدان التكبير للوضع الطبيعي
+let lastTap = 0;
+cameraBox.addEventListener('pointerup', (e) => {
+  if (e.pointerType !== 'touch' || e.target.closest('button') || pointers.size) return;
+  if (wasPinch) { wasPinch = false; lastTap = 0; return; }
+  const now = Date.now();
+  if (now - lastTap < 300) { showZoom(setZoom(getZoom().min)); lastTap = 0; }
+  else lastTap = now;
+});
+
+// Safari: منع تكبير الصفحة نفسها عند القرص فوق الكاميرا
+cameraBox.addEventListener('gesturestart', (e) => e.preventDefault());
 
 function undo() {
   const wasComplete = isComplete();
