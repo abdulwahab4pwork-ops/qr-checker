@@ -411,7 +411,7 @@ button, select, input { font: inherit; color: inherit; }
 .tabs:has(#tab-other:not([hidden])) .tab { font-size: 0.85rem; padding: 4px 2px; line-height: 1.2; }
 /* جدول "في غرف أخرى": الاسم والغرفة الطويلة تنزل لسطر جديد */
 #sheet-other td { white-space: normal; overflow-wrap: anywhere; }
-#sheet-other td:nth-child(2) { white-space: nowrap; }
+#sheet-other td:nth-child(3) { white-space: nowrap; }
 
 /* معاينة الإكسل في النتائج */
 .sheet { overflow: auto; }
@@ -427,6 +427,7 @@ button, select, input { font: inherit; color: inherit; }
 .sheet th.added { color: var(--primary); }
 .sheet tr.row-ok td { background: var(--ok-bg); }
 .sheet td.status { color: var(--ok); font-weight: 700; }
+.sheet th.seq, .sheet td.seq { width: 1%; white-space: nowrap; text-align: center; color: var(--text-soft); font-variant-numeric: tabular-nums; }
 /* صفحة المطابقة: الجدول يملأ الشاشة والاسم الطويل ينزل لسطر جديد */
 #sheet-match { flex: 0 1 auto; max-height: calc(100dvh - 120px); }
 #sheet-match td { white-space: normal; overflow-wrap: anywhere; }

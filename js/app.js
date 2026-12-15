@@ -915,13 +915,15 @@ function fillMatched(items) {
 
   const tbl = el('table');
   const head = el('tr');
+  head.append(el('th', 'ت', 'seq'));
   ['الرمز', 'الاسم', 'الحالة', 'التاريخ', 'الوقت'].forEach((t) => head.append(el('th', t)));
   tbl.append(el('thead'));
   tbl.tHead.append(head);
 
   const body = el('tbody');
-  items.slice(0, LIST_LIMIT).forEach(({ code, name, time: t }) => {
+  items.slice(0, LIST_LIMIT).forEach(({ code, name, time: t }, i) => {
     const tr = el('tr', undefined, 'row-ok');
+    tr.append(el('td', i + 1, 'seq'));
     tr.append(el('td', code));
     tr.append(el('td', name));
     tr.append(el('td', '✓ مطابق', 'status'));
@@ -939,21 +941,24 @@ function fillMatched(items) {
 
 /** يرسم جدول الرموز غير المطابقة الموجودة في غرف أخرى من نفس الدائرة: الاسم + الرمز + الغرفة */
 function fillOther(items) {
-  const el = (tag, text) => {
+  const el = (tag, text, cls) => {
     const e = document.createElement(tag);
     if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
     return e;
   };
   const box = $('#sheet-other');
   const tbl = el('table');
   const head = el('tr');
+  head.append(el('th', 'ت', 'seq'));
   ['الاسم', 'الرمز', 'الغرفة'].forEach((t) => head.append(el('th', t)));
   tbl.append(el('thead'));
   tbl.tHead.append(head);
 
   const body = el('tbody');
-  items.slice(0, LIST_LIMIT).forEach(({ code, other }) => {
+  items.slice(0, LIST_LIMIT).forEach(({ code, other }, i) => {
     const tr = el('tr');
+    tr.append(el('td', i + 1, 'seq'));
     tr.append(el('td', [...new Set(other.map((x) => x.name).filter(Boolean))].join('، ')));
     tr.append(el('td', code));
     tr.append(el('td', roomsText(other)));
@@ -983,16 +988,18 @@ function fillSheet(table, matchedSet, times) {
 
   const tbl = el('table');
   const head = el('tr');
+  head.append(el('th', 'ت', 'seq'));
   cols.forEach((c) => head.append(el('th', c.title)));
   ['الحالة', 'التاريخ', 'الوقت'].forEach((t) => head.append(el('th', t, 'added')));
   tbl.append(el('thead'));
   tbl.tHead.append(head);
 
   const body = el('tbody');
-  table.rows.slice(0, LIST_LIMIT).forEach((r) => {
+  table.rows.slice(0, LIST_LIMIT).forEach((r, i) => {
     const ok = matchedSet.has(r.row);
     const t = times[r.row];
     const tr = el('tr', undefined, ok ? 'row-ok' : '');
+    tr.append(el('td', i + 1, 'seq'));
     cols.forEach((c) => tr.append(el('td', r.cells[c.col] || '')));
     // للصفوف غير الممسوحة نعرض ما كان في الملف أصلاً (كما في النسخة المحفوظة)
     const orig = (i) => (existing[i] ? r.cells[existing[i]] || '' : '');
@@ -1018,17 +1025,21 @@ function openMatch() {
 
   const tbl = document.createElement('table');
   const head = tbl.createTHead().insertRow();
-  ['الرمز', 'الاسم', 'الحالة'].forEach((t) => {
+  ['ت', 'الرمز', 'الاسم', 'الحالة'].forEach((t, i) => {
     const th = document.createElement('th');
     th.textContent = t;
+    if (i === 0) th.className = 'seq';
     head.append(th);
   });
 
   const body = tbl.createTBody();
-  items.forEach((r) => {
+  items.forEach((r, i) => {
     const ok = matchedSet.has(r.row);
     const tr = body.insertRow();
     if (ok) tr.className = 'row-ok';
+    const seq = tr.insertCell();
+    seq.className = 'seq';
+    seq.textContent = i + 1;
     tr.insertCell().textContent = r.cells[session.qrCol];
     tr.insertCell().textContent = r.cells[session.nameCol] || '';
     const status = tr.insertCell();
