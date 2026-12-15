@@ -406,6 +406,12 @@ button, select, input { font: inherit; color: inherit; }
 .tab-ok[aria-selected="true"] { background: var(--ok); color: var(--on-primary); }
 .tab-bad { color: var(--bad); }
 .tab-bad[aria-selected="true"] { background: var(--bad); color: var(--on-primary); }
+.tab[hidden] { display: none; }
+/* أربعة تبويبات على شاشة الهاتف: خط أصغر ونص يلتف بدل أن يُقص */
+.tabs:has(#tab-other:not([hidden])) .tab { font-size: 0.85rem; padding: 4px 2px; line-height: 1.2; }
+/* جدول "في غرف أخرى": الاسم والغرفة الطويلة تنزل لسطر جديد */
+#sheet-other td { white-space: normal; overflow-wrap: anywhere; }
+#sheet-other td:nth-child(2) { white-space: nowrap; }
 
 /* معاينة الإكسل في النتائج */
 .sheet { overflow: auto; }

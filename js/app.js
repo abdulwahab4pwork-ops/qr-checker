@@ -937,6 +937,37 @@ function fillMatched(items) {
   }
 }
 
+/** يرسم جدول الرموز غير المطابقة الموجودة في غرف أخرى من نفس الدائرة: الاسم + الرمز + الغرفة */
+function fillOther(items) {
+  const el = (tag, text) => {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const box = $('#sheet-other');
+  const tbl = el('table');
+  const head = el('tr');
+  ['الاسم', 'الرمز', 'الغرفة'].forEach((t) => head.append(el('th', t)));
+  tbl.append(el('thead'));
+  tbl.tHead.append(head);
+
+  const body = el('tbody');
+  items.slice(0, LIST_LIMIT).forEach(({ code, other }) => {
+    const tr = el('tr');
+    tr.append(el('td', [...new Set(other.map((x) => x.name).filter(Boolean))].join('، ')));
+    tr.append(el('td', code));
+    tr.append(el('td', roomsText(other)));
+    body.append(tr);
+  });
+  tbl.append(body);
+
+  box.replaceChildren(tbl);
+  if (items.length > LIST_LIMIT) {
+    box.append(el('p', `و ${items.length - LIST_LIMIT} عنصر آخر (موجودة في ملف غير المطابق)`));
+    box.lastChild.className = 'list-more';
+  }
+}
+
 /** يرسم معاينة الإكسل: أعمدة الملف الأصلي + الحالة + التاريخ + الوقت (مثل النسخة المحفوظة) */
 function fillSheet(table, matchedSet, times) {
   // أعمدة الحالة/التاريخ/الوقت الموجودة في الملف تُملأ بدل إضافة أعمدة مكررة
@@ -1052,6 +1083,9 @@ async function openResults() {
   const matched = matchedItems(session);
   fillMatched(matched);
   fillList('list-unregistered', unreg);
+  fillOther(unregList.filter((u) => u.other.length));
+  $('#tab-other').hidden = !inOther;
+  $('#tab-other').textContent = `في غرف أخرى (${inOther})`;
   selectTab('excel');
   resultsMessage(inOther ? `${inOther} من الرموز غير المطابقة موجودة في غرف أخرى من نفس الدائرة` : '');
 
