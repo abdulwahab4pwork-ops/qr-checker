@@ -404,11 +404,27 @@ button, select, input { font: inherit; color: inherit; }
 .tab[aria-selected="true"] { background: var(--primary); color: var(--on-primary); }
 .tab-ok { color: var(--ok); }
 .tab-ok[aria-selected="true"] { background: var(--ok); color: var(--on-primary); }
+.tab-warn { color: var(--warn); }
+.tab-warn[aria-selected="true"] { background: var(--warn); color: var(--on-primary); }
 .tab-bad { color: var(--bad); }
 .tab-bad[aria-selected="true"] { background: var(--bad); color: var(--on-primary); }
 .tab[hidden] { display: none; }
-/* أربعة تبويبات على شاشة الهاتف: خط أصغر ونص يلتف بدل أن يُقص */
-.tabs:has(#tab-other:not([hidden])) .tab { font-size: 0.85rem; padding: 4px 2px; line-height: 1.2; }
+/* أربعة أو خمسة تبويبات على شاشة الهاتف: خط أصغر ونص يلتف بدل أن يُقص */
+.tabs .tab { font-size: 0.85rem; padding: 4px 2px; line-height: 1.2; }
+.tabs:has(#tab-other:not([hidden])) .tab { font-size: 0.78rem; }
+/* تبويب المتبقي: حقل البحث فوق الجدول */
+.remaining-pane:not([hidden]) { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+#remaining-search {
+  min-height: 48px;
+  padding: 0 14px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+#sheet-remaining td { white-space: normal; overflow-wrap: anywhere; }
+#sheet-remaining td.seq { white-space: nowrap; }
 /* جدول "في غرف أخرى": الاسم والغرفة الطويلة تنزل لسطر جديد */
 #sheet-other td { white-space: normal; overflow-wrap: anywhere; }
 #sheet-other td:nth-child(3) { white-space: nowrap; }

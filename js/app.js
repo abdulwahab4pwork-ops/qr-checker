@@ -939,6 +939,69 @@ function fillMatched(items) {
   }
 }
 
+/* ===== تبويب المتبقي: المواد التي لم تُمسح بعد مع بحث ===== */
+let remainingItems = [];   // [{ seq, code, name, key }] بترتيب الملف الأصلي
+
+// توحيد النص للبحث: حذف التشكيل وتوحيد أشكال الألف والياء والتاء المربوطة
+const searchKey = (t) => String(t).toLowerCase()
+  .replace(/[\u064B-\u0652\u0640]/g, '')
+  .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+  .replace(/\s+/g, ' ').trim();
+
+function setRemaining(session, table, matchedSet) {
+  remainingItems = table.rows
+    .filter((r) => r.cells[session.qrCol] && !matchedSet.has(r.row))
+    .map((r, i) => {
+      const code = r.cells[session.qrCol];
+      const name = r.cells[session.nameCol] || '';
+      return { seq: i + 1, code, name, key: searchKey(code + ' ' + name) };
+    });
+  $('#remaining-search').value = '';
+  fillRemaining();
+}
+
+/** يرسم جدول المتبقي حسب نص البحث: ت + الرمز + الاسم */
+function fillRemaining() {
+  const el = (tag, text, cls) => {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  };
+  const box = $('#sheet-remaining');
+  const q = searchKey($('#remaining-search').value);
+  const items = q ? remainingItems.filter((it) => it.key.includes(q)) : remainingItems;
+
+  if (!items.length) {
+    box.replaceChildren(el('p', remainingItems.length ? 'لا توجد نتائج' : 'تم مسح كل المواد ✓', 'list-more'));
+    return;
+  }
+
+  const tbl = el('table');
+  const head = el('tr');
+  head.append(el('th', 'ت', 'seq'));
+  ['الرمز', 'الاسم'].forEach((t) => head.append(el('th', t)));
+  tbl.append(el('thead'));
+  tbl.tHead.append(head);
+
+  const body = el('tbody');
+  items.slice(0, LIST_LIMIT).forEach(({ seq, code, name }) => {
+    const tr = el('tr');
+    tr.append(el('td', seq, 'seq'));
+    tr.append(el('td', code));
+    tr.append(el('td', name));
+    body.append(tr);
+  });
+  tbl.append(body);
+
+  box.replaceChildren(tbl);
+  if (q) box.prepend(el('p', `${items.length} من ${remainingItems.length}`, 'list-more'));
+  if (items.length > LIST_LIMIT) {
+    box.append(el('p', `و ${items.length - LIST_LIMIT} عنصر آخر، استخدم البحث`, 'list-more'));
+  }
+  box.scrollTop = 0;
+}
+
 /** يرسم جدول الرموز غير المطابقة الموجودة في غرف أخرى من نفس الدائرة: الاسم + الرمز + الغرفة */
 function fillOther(items) {
   const el = (tag, text, cls) => {
@@ -1090,6 +1153,8 @@ async function openResults() {
   $('#sum-unreg').textContent = unreg.length;
   $('#tab-unreg').textContent = `غير مطابق (${unreg.length})`;
   $('#tab-matched').textContent = `مطابق (${session.matchedRows.length})`;
+  $('#tab-remaining').textContent = `متبقي (${remaining})`;
+  setRemaining(session, table, matchedSet);
   fillSheet(table, matchedSet, times);
   const matched = matchedItems(session);
   fillMatched(matched);
@@ -1199,6 +1264,8 @@ document.addEventListener('click', (e) => {
   unlockAudio();   // iOS: تفعيل الصوت يجب أن يكون داخل ضغطة زر
   actions[btn.dataset.action]?.();
 });
+
+$('#remaining-search').addEventListener('input', fillRemaining);
 
 // إيقاف الكاميرا عند إخفاء التطبيق، وإعادة تشغيلها عند العودة لشاشة المسح
 document.addEventListener('visibilitychange', () => {
