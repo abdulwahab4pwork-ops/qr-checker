@@ -263,6 +263,64 @@ export async function buildMarked(session) {
   return wb.xlsx.writeBuffer();
 }
 
+// عناوين عمود التسلسل (ت) المعروفة (بعد التطبيع)
+const SEQ_WORDS = ['ت', 'ت.', 'تسلسل', 'التسلسل', 'رت', 'ر.ت', 'م', 'رقم', 'الرقم', '#', 'no', 'no.', 'seq', 'sn', 's.n'];
+
+/**
+ * يضيف ايتمات جديدة إلى ملف الغرفة الأصلي.
+ * items: [{ code, name, place: 'end' | 'sorted' }] بترتيب إضافتها.
+ * - end: بعد آخر صف بيانات. sorted: قبل أول ايتم اسمه أكبر أبجدياً من اسم الجديد.
+ * - الصف الجديد يأخذ تنسيق الصف المجاور، وإذا كان في الملف عمود تسلسل (1، 2، 3…) يُعاد ترقيمه.
+ * يعيد { buffer, rowMap } حيث rowMap: رقم الصف القديم -> رقمه الجديد (لتحديث التقدّم المحفوظ).
+ */
+export async function addItems(session, items) {
+  const { qrCol, nameCol } = session;
+  const table = await readTable(session.fileBuffer.slice(0), session.sheetName);
+  const wb = new window.ExcelJS.Workbook();
+  await wb.xlsx.load(session.fileBuffer.slice(0));
+  const ws = wb.getWorksheet(table.sheetName) || wb.worksheets[0];
+
+  // عمود التسلسل: يُرقَّم فقط إذا كانت قيمه أرقاماً متتالية
+  const seqCol = table.columns.find((c) => c.col !== qrCol && c.col !== nameCol && c.title
+    && SEQ_WORDS.includes(norm(c.title).trim()))?.col;
+  let seqStart = null;
+  if (seqCol) {
+    const nums = table.rows.map((r) => Number(r.cells[seqCol]));
+    if (nums.every((n, i) => Number.isInteger(n) && n === nums[0] + i)) seqStart = nums[0];
+  }
+
+  // الرموز الرقمية تُكتب أرقاماً إذا كانت رموز الملف أرقاماً (حتى لا يظهر تحذير "رقم مخزّن كنص")
+  const numericCodes = table.rows.some((r) => typeof ws.getRow(r.row).getCell(qrCol).value === 'number');
+  const codeValue = (code) => (numericCodes && /^[1-9]\d{0,14}$/.test(code) ? Number(code) : code);
+
+  const collator = new Intl.Collator('ar', { numeric: true, sensitivity: 'base' });
+  // صفوف البيانات بالترتيب: { row: الرقم الحالي، orig: الرقم الأصلي أو null للجديد }
+  const rows = table.rows.map((r) => ({ row: r.row, orig: r.row, name: r.cells[nameCol] || '' }));
+
+  for (const it of items) {
+    const last = rows[rows.length - 1];
+    const next = it.place === 'sorted'
+      ? rows.find((r) => r.name && collator.compare(r.name, it.name) > 0)
+      : null;
+    const at = next ? next.row : last.row + 1;
+    // تنسيق الصف الذي يُزاح للأسفل، أو الصف الذي فوقه عند الإضافة في النهاية
+    ws.insertRow(at, [], next ? 'o' : 'i');
+    for (const r of rows) if (r.row >= at) r.row += 1;
+    const row = ws.getRow(at);
+    row.getCell(qrCol).value = codeValue(it.code);
+    row.getCell(nameCol).value = it.name;
+    const pos = rows.findIndex((r) => r.row > at);
+    rows.splice(pos === -1 ? rows.length : pos, 0, { row: at, orig: null, name: it.name });
+  }
+
+  if (seqStart !== null) rows.forEach((r, i) => { ws.getRow(r.row).getCell(seqCol).value = seqStart + i; });
+
+  const rowMap = new Map(rows.filter((r) => r.orig !== null).map((r) => [r.orig, r.row]));
+  const out = await wb.xlsx.writeBuffer();
+  const buffer = out instanceof ArrayBuffer ? out : out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+  return { buffer, rowMap };
+}
+
 /** ملف الغير مسجل: "الرمز" و "وقت المسح"، وإذا وُجد بعضها في غرف أخرى من نفس الدائرة
  *  نضيف عمودي "موجود في غرفة" و "الاسم". list: [{ code, time, other?: [{room, name}] }] */
 export async function buildUnregistered(list) {

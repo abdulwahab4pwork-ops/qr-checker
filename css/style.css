@@ -1030,3 +1030,33 @@ body::before {
   .popup-box { background: var(--bg); }
   .undo-toast { background: #01161E; }
 }
+
+/* ===== إضافة ايتمات جديدة إلى ملف الغرفة ===== */
+#screen-add .add-step { display: none; }
+#screen-add[data-step="name"]   .add-step[data-step="name"],
+#screen-add[data-step="scan"]   .add-step[data-step="scan"],
+#screen-add[data-step="review"] .add-step[data-step="review"],
+#screen-add[data-step="done"]   .add-step[data-step="done"] { display: flex; }
+#screen-add .add-place { display: none; flex-direction: column; gap: 12px; }
+#screen-add.placing .add-place { display: flex; }
+#screen-add.placing .add-confirm { display: none; }
+#screen-add[data-step="scan"] { height: 100vh; height: 100dvh; min-height: 0; }
+.add-camera { min-height: 220px; }
+.add-label { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.add-foot { margin-top: auto; }
+.add-table { padding: 0; overflow: auto; max-height: 45vh; max-height: 45dvh; }
+.add-table td { white-space: normal; overflow-wrap: anywhere; }
+.add-table td.seq { white-space: nowrap; }
+.add-pending {
+  flex: none; min-width: 32px; padding: 4px 10px; border-radius: 999px;
+  background: var(--accent); color: #01161E; font-weight: 700; text-align: center;
+}
+#add-name { min-height: 52px; font-size: 18px; }
+@media (orientation: landscape) and (max-height: 600px) {
+  #screen-add[data-step="scan"] .add-step[data-step="scan"] {
+    display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto; gap: var(--gap);
+  }
+  #screen-add .add-camera { grid-column: 1; grid-row: 1 / -1; min-height: 0; }
+  #screen-add[data-step="scan"] { max-width: none; }
+}

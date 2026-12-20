@@ -14,7 +14,7 @@ async function signature(dept) {
   const parts = [];
   for (const r of dept.rooms) {
     const s = await peekSession(r.id);
-    if (s) parts.push([r.id, r.name, s.fileName, s.startedAt, s.qrCol, s.nameCol].join('|'));
+    if (s) parts.push([r.id, r.name, s.fileName, s.startedAt, s.qrCol, s.nameCol, s.editedAt || 0].join('|'));
   }
   return { sig: parts.join('\n'), count: parts.length };
 }

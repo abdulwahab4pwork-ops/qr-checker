@@ -4,6 +4,7 @@ import { feedback, unlockAudio } from './feedback.js';
 import {
   readFileBuffer, readTable, guessColumns, buildIndex, countCoded, colLetter, UserError, MSG,
   buildMarked, buildUnregistered, buildMatched, shareOrDownload, markedFileName, findAddedCols,
+  extractCode, addItems,
 } from './excel.js';
 import {
   state, startSession, saveSession, loadSession, peekSession, clearSession, loadTree, saveTree,
@@ -34,6 +35,7 @@ function show(name) {
   closeConfirm(false);
   // مغادرة شاشة المسح تعني إيقاف الكاميرا
   if (current === 'scan' && name !== 'scan') { stopCamera(); torchWanted = false; }
+  if (current === 'add' && name !== 'add') stopCamera();
 
   $$('.screen').forEach((s) => { s.hidden = s.dataset.screen !== name; });
   current = name;
@@ -61,7 +63,7 @@ function syncHistory() {
 window.addEventListener('popstate', () => {
   if (ignorePop) { ignorePop = false; return; }
   if (current === 'mode') return;
-  if (importing) return syncHistory();   // لا نغادر أثناء إضافة الغرف من الفولدر
+  if (importing || adding?.saving) return syncHistory();   // لا نغادر أثناء إضافة الغرف أو حفظ الايتمات
   if (confirmDone) { closeConfirm(false); return syncHistory(); }   // الرجوع = تراجع
   if (!roomMenu.hidden) { closeRoomMenu(); return syncHistory(); }
   if (popupKind) { closePopup(); return syncHistory(); }   // الرجوع يغلق القائمة المنبثقة أولاً
@@ -695,11 +697,15 @@ async function openRoomMenu(dept, room) {
   menuTarget = { dept, room };
   $('#room-menu-title').textContent = fix(room.name);
   $('#room-menu-file').textContent = fix('');
+  $('#menu-add-items').hidden = true;
   roomMenu.hidden = false;
   document.body.classList.add('popup-open');
   try {
     const s = await peekSession(room.id);
-    if (menuTarget?.room === room) $('#room-menu-file').textContent = fix(s ? `الملف الحالي: ${s.fileName}` : 'لا يوجد ملف');
+    if (menuTarget?.room === room) {
+      $('#room-menu-file').textContent = fix(s ? `الملف الحالي: ${s.fileName}` : 'لا يوجد ملف');
+      $('#menu-add-items').hidden = !s;   // الإضافة تحتاج ملفاً للغرفة
+    }
   } catch (err) {
     console.warn('IndexedDB:', err);
   }
@@ -716,6 +722,7 @@ roomMenu.addEventListener('click', async (e) => {
   if (!b) return;
   const target = menuTarget;
   closeRoomMenu();
+  if (b.dataset.menu === 'add-items' && target) return startAddItems(target.dept, target.room);
   if (b.dataset.menu !== 'rename' || !target) return;
   const name = askName('اسم الغرفة', target.room.name);
   if (!name) return;
@@ -765,6 +772,227 @@ async function replaceRoomFile(dept, room, file) {
   } catch (err) {
     console.error(err);
     showMessage(err instanceof UserError ? err.message : MSG.broken, true, msg);
+  }
+}
+
+/* ===== إضافة ايتمات جديدة إلى ملف الغرفة (من زر القلم) =====
+   الاسم ← مسح الـ QR (يُرفض الرمز الموجود سابقاً) ← المراجعة والتأكيد ← مكان الإضافة (النهاية / الأبجدية)
+   ← إضافة ايتم آخر | حفظ وخروج | إلغاء العملية والخروج.
+   الايتمات تبقى في الذاكرة حتى "حفظ وخروج"، فتُكتب كلها في ملف الاكسل مرة واحدة. */
+const addScreen = $('#screen-add');
+const addVideo = $('#add-video');
+const addCard = $('#add-result');
+const addSaveBtn = $('#btn-add-save');
+const addNameInput = $('#add-name');
+const PLACE_TEXT = { end: 'نهاية الملف', sorted: 'حسب الأبجدية' };
+// { dept, room, fileName, codes: Map(رمز -> اسم), pending: [{code, name, place}], name, code, saving }
+let adding = null;
+
+async function startAddItems(dept, room) {
+  const msg = $('#rooms-message');
+  try {
+    showMessage('جاري فتح ملف الغرفة…', false, msg);
+    const session = await loadSession(room.id);
+    if (!session) throw new UserError('لا يوجد ملف لهذه الغرفة');
+    const table = await readTable(session.fileBuffer.slice(0), session.sheetName);
+    const codes = new Map();
+    for (const r of table.rows) {
+      const code = extractCode(r.cells[session.qrCol]);
+      if (code && !codes.has(code)) codes.set(code, r.cells[session.nameCol] || '');
+    }
+    adding = { dept, room, fileName: session.fileName, codes, pending: [], name: '', code: '', saving: false };
+    showMessage('', false, msg);
+    $('#add-subtitle').textContent = fix(`${room.name} · ${session.fileName}`);
+    $('#add-save-msg').hidden = true;
+    addNameInput.value = '';
+    show('add');
+    setAddStep('name');
+  } catch (err) {
+    console.error(err);
+    showMessage(err instanceof UserError ? err.message : MSG.broken, true, msg);
+  }
+}
+
+function setAddStep(step) {
+  addScreen.dataset.step = step;
+  addScreen.classList.remove('placing');
+  const n = adding.pending.length;
+  $('#add-pending').hidden = !n;
+  $('#add-pending').textContent = fix(n);
+  $('#add-name-msg').hidden = true;
+  window.scrollTo(0, 0);
+  if (step === 'scan') {
+    setAddCard('idle');
+    openAddCamera();
+  } else {
+    stopCamera();
+  }
+}
+
+function setAddCard(status, label = 'وجّه الكاميرا نحو رمز QR', detail = 'الرمز الموجود سابقاً في الملف لا يُضاف', code = '') {
+  addCard.dataset.status = status;
+  $('.result-icon', addCard).textContent = status === 'bad' ? '✕' : '⌖';
+  $('.result-label', addCard).textContent = fix(label);
+  $('.result-name', addCard).textContent = fix(detail);
+  $('.result-code', addCard).textContent = fix(code);
+  $('.result-code', addCard).hidden = !code;
+}
+
+async function openAddCamera() {
+  $('#add-camera-msg').hidden = true;
+  try {
+    await startCamera(addVideo, onAddCode);
+  } catch (err) {
+    if (current !== 'add' || addScreen.dataset.step !== 'scan') return;
+    $('#add-camera-msg-text').textContent = fix(err.message);
+    $('#add-camera-msg').hidden = false;
+  }
+}
+
+function onAddCode(text) {
+  if (!adding || current !== 'add' || addScreen.dataset.step !== 'scan') return;
+  const code = extractCode(text);
+  if (!code) return;
+  // موجود سابقاً في الملف، أو أُضيف قبل قليل في نفس العملية: يُرفض
+  const inFile = adding.codes.has(code);
+  const inNew = adding.pending.find((p) => p.code === code);
+  if (inFile || inNew) {
+    const name = inFile ? adding.codes.get(code) : inNew.name;
+    setAddCard('bad', 'لا يمكن الإضافة: هذا الرمز موجود سابقاً',
+      `${name ? `الاسم: ${name}` : 'بدون اسم'}${inFile ? '' : ' (ضمن الايتمات الجديدة)'}`, code);
+    feedback('bad');
+    return;
+  }
+  adding.code = code;
+  feedback('ok');
+  $('#add-review-code').textContent = fix(code);
+  $('#add-review-name').textContent = fix(adding.name);
+  setAddStep('review');
+}
+
+$('#add-name-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!adding) return;
+  unlockAudio();   // iOS: تفعيل الصوت بضغطة المستخدم قبل المسح
+  const name = addNameInput.value.replace(/\s+/g, ' ').trim();
+  if (!name) {
+    $('#add-name-msg').textContent = fix('اكتب اسم الايتم أولاً');
+    $('#add-name-msg').hidden = false;
+    return;
+  }
+  adding.name = name;
+  addNameInput.blur();   // إخفاء لوحة المفاتيح قبل فتح الكاميرا
+  $('#add-scan-name').textContent = fix(name);
+  setAddStep('scan');
+});
+
+function addPlace(place) {
+  if (!adding?.code) return;
+  adding.pending.push({ code: adding.code, name: adding.name, place });
+  $('#add-done-msg').textContent = fix(`تمت إضافة "${adding.name}" (${PLACE_TEXT[place]})`);
+  adding.code = adding.name = '';
+  renderAddList();
+  setAddStep('done');
+}
+
+function renderAddList() {
+  const tbody = $('#add-list');
+  tbody.textContent = '';
+  adding.pending.forEach((p, i) => {
+    const tr = document.createElement('tr');
+    for (const [text, cls] of [[i + 1, 'seq'], [p.code], [p.name], [PLACE_TEXT[p.place]]]) {
+      const td = document.createElement('td');
+      if (cls) td.className = cls;
+      td.textContent = fix(text);
+      tr.append(td);
+    }
+    tbody.append(tr);
+  });
+}
+
+function addAnother() {
+  addNameInput.value = '';
+  $('#add-save-msg').hidden = true;
+  setAddStep('name');
+}
+
+function exitAdd() {
+  stopCamera();
+  adding = null;
+  show('rooms');
+  renderRooms();
+}
+
+// إلغاء العملية والخروج بدون حفظ (مع تنبيه إذا كانت هناك ايتمات لم تُحفظ)
+async function cancelAdd() {
+  if (!adding || adding.saving) return;
+  const n = adding.pending.length;
+  if (n && !(await askConfirm(`سيتم الخروج بدون حفظ ${n === 1 ? 'الايتم الجديد' : `${n} ايتمات جديدة`} في الملف`))) return;
+  exitAdd();
+}
+
+// الرجوع خطوة واحدة
+function addBack() {
+  if (!adding || adding.saving) return;
+  const step = addScreen.dataset.step;
+  if (step === 'scan') {
+    addNameInput.value = adding.name;
+    setAddStep('name');
+  } else if (step === 'review') {
+    if (addScreen.classList.contains('placing')) addScreen.classList.remove('placing');
+    else { adding.code = ''; setAddStep('scan'); }
+  } else {
+    cancelAdd();
+  }
+}
+
+// حفظ وخروج: كتابة الايتمات في ملف الغرفة وتحديث أرقام صفوف التقدّم المحفوظ، مع إمكانية التراجع
+async function saveAddItems() {
+  if (!adding || adding.saving) return;
+  const a = adding;
+  if (!a.pending.length) return exitAdd();
+  a.saving = true;
+  addSaveBtn.disabled = true;
+  addSaveBtn.textContent = fix('جاري الحفظ…');
+  $('#add-save-msg').hidden = true;
+  try {
+    const old = await loadSession(a.room.id);
+    if (!old) throw new UserError('لم أجد ملف الغرفة');
+    const { buffer, rowMap } = await addItems(old, a.pending);
+    const table = await readTable(buffer.slice(0), old.sheetName);
+    const move = (r) => rowMap.get(Number(r)) ?? Number(r);
+    const session = {
+      ...old,
+      fileBuffer: buffer,
+      total: countCoded(table, old.qrCol),
+      matchedRows: old.matchedRows.map(move),
+      matchedTimes: Object.fromEntries(Object.entries(old.matchedTimes || {}).map(([r, t]) => [move(r), t])),
+      history: old.history.map((h) => (h.row !== undefined ? { ...h, row: move(h.row) } : h)),
+      editedAt: Date.now(),
+    };
+    await startSession(a.room.id, session);
+    const forget = () => {
+      if (state.key === a.room.id) { state.session = state.table = state.index = state.rows = null; files = {}; }
+    };
+    forget();
+    refreshDeptFile(a.dept);
+    const n = a.pending.length;
+    a.saving = false;
+    exitAdd();
+    showUndo(`تم حفظ ${n === 1 ? 'ايتم جديد' : `${n} ايتمات جديدة`} في ملف غرفة "${a.room.name}"`, async () => {
+      await startSession(a.room.id, old);
+      forget();
+      refreshDeptFile(a.dept);
+      if (current === 'rooms') renderRooms();
+    });
+  } catch (err) {
+    console.error(err);
+    $('#add-save-msg').textContent = fix(err instanceof UserError ? err.message : 'تعذّر حفظ الايتمات في الملف');
+    $('#add-save-msg').hidden = false;
+  } finally {
+    a.saving = false;
+    addSaveBtn.disabled = false;
+    addSaveBtn.innerHTML = '<span aria-hidden="true">💾</span> حفظ وخروج';
   }
 }
 
@@ -1707,6 +1935,14 @@ const actions = {
   'copy-code': copyCode,
   'go-mode': () => show('mode'),
   'go-depts': openDepts,
+  'add-back': addBack,
+  'add-cancel': cancelAdd,
+  'add-retry': openAddCamera,
+  'add-confirm': () => addScreen.classList.add('placing'),
+  'add-place-end': () => addPlace('end'),
+  'add-place-sorted': () => addPlace('sorted'),
+  'add-another': addAnother,
+  'add-save': saveAddItems,
 };
 
 document.addEventListener('click', (e) => {
@@ -1723,6 +1959,11 @@ $('#remaining-search').addEventListener('input', fillRemaining);
 
 // إيقاف الكاميرا عند إخفاء التطبيق، وإعادة تشغيلها عند العودة لشاشة المسح
 document.addEventListener('visibilitychange', () => {
+  if (current === 'add' && addScreen.dataset.step === 'scan') {
+    if (document.hidden) stopCamera();
+    else openAddCamera();
+    return;
+  }
   if (current !== 'scan') return;
   if (document.hidden) { stopCamera(); torchBtn.hidden = true; }
   else openCamera();
@@ -1737,6 +1978,7 @@ function goBack() {
     scan: () => (freeMode ? show('mode') : openHome()),   // الجلسة محفوظة تلقائياً، ويظهر زر المتابعة
     results: () => openHome(),
     match: () => show('results'),
+    add: addBack,
   };
   (back[current] || (() => show('mode')))();
 }

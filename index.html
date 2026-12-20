@@ -288,6 +288,103 @@
     </footer>
   </section>
 
+  <!-- ========== إضافة ايتمات جديدة إلى ملف الغرفة (من زر القلم) ==========
+       الخطوات: الاسم ← مسح الـ QR ← المراجعة ← مكان الإضافة ← (ايتم آخر | حفظ وخروج | إلغاء) -->
+  <section class="screen" id="screen-add" data-screen="add" data-step="name" hidden>
+    <header class="topbar">
+      <button class="icon-btn" data-action="add-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <div class="title-wrap">
+        <h1 class="title">إضافة ايتمات</h1>
+        <p class="subtitle" id="add-subtitle"></p>
+      </div>
+      <span class="add-pending" id="add-pending" hidden></span>
+    </header>
+
+    <!-- 1) اسم الايتم -->
+    <form class="content add-step" data-step="name" id="add-name-form" novalidate>
+      <label class="add-label" for="add-name">اسم الايتم الجديد</label>
+      <input type="text" class="search-input" id="add-name" autocomplete="off" enterkeyhint="next" maxlength="200">
+      <p class="message error" id="add-name-msg" hidden></p>
+      <div class="actions add-foot">
+        <button class="btn btn-primary" type="submit"><span aria-hidden="true">⌖</span> التالي: مسح رمز QR</button>
+        <button class="btn btn-ghost" type="button" data-action="add-cancel">إلغاء العملية والخروج</button>
+      </div>
+    </form>
+
+    <!-- 2) مسح الـ QR -->
+    <div class="content add-step" data-step="scan">
+      <p class="add-label">امسح رمز QR للايتم: <b id="add-scan-name"></b></p>
+      <div class="camera add-camera">
+        <video id="add-video" playsinline muted autoplay></video>
+        <div class="frame" aria-hidden="true"></div>
+        <div class="camera-msg" id="add-camera-msg" hidden>
+          <p id="add-camera-msg-text"></p>
+          <button class="btn btn-secondary" data-action="add-retry">إعادة المحاولة</button>
+        </div>
+      </div>
+      <div class="result" id="add-result" data-status="idle" role="status" aria-live="assertive">
+        <span class="result-icon" aria-hidden="true">⌖</span>
+        <div class="result-text">
+          <strong class="result-label">وجّه الكاميرا نحو رمز QR</strong>
+          <span class="result-name">الرمز الموجود سابقاً في الملف لا يُضاف</span>
+          <bdi class="result-code" hidden></bdi>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-secondary" data-action="add-back">تعديل الاسم</button>
+      </div>
+    </div>
+
+    <!-- 3) مراجعة الايتم ثم 4) اختيار مكان الإضافة -->
+    <div class="content add-step" data-step="review">
+      <p class="add-label">الايتم الجديد</p>
+      <div class="sheet card add-table">
+        <table><thead><tr><th>الرمز</th><th>الاسم</th></tr></thead>
+          <tbody><tr><td id="add-review-code"></td><td id="add-review-name"></td></tr></tbody></table>
+      </div>
+      <div class="add-confirm">
+        <div class="actions">
+          <button class="btn btn-primary" data-action="add-confirm"><span aria-hidden="true">✓</span> تأكيد الإضافة</button>
+          <button class="btn btn-secondary" data-action="add-back">إعادة المسح</button>
+        </div>
+      </div>
+      <div class="add-place">
+        <p class="hint">أين يُضاف الايتم في ملف الاكسل؟</p>
+        <button class="choice" data-action="add-place-end">
+          <span class="choice-icon" aria-hidden="true">⤓</span>
+          <span class="choice-text">
+            <strong>في نهاية الملف</strong>
+            <span>يُضاف الايتم بعد آخر ايتم في القائمة</span>
+          </span>
+        </button>
+        <button class="choice" data-action="add-place-sorted">
+          <span class="choice-icon" aria-hidden="true">أ</span>
+          <span class="choice-text">
+            <strong>حسب الترتيب الأبجدي</strong>
+            <span>يُدرج الايتم في مكانه حسب اسمه مقارنة بأسماء باقي الايتمات</span>
+          </span>
+        </button>
+        <button class="btn btn-ghost" data-action="add-back">رجوع</button>
+      </div>
+    </div>
+
+    <!-- 5) بعد الإضافة -->
+    <div class="content add-step" data-step="done">
+      <p class="message success" id="add-done-msg"></p>
+      <p class="add-label">الايتمات الجديدة (لم تُحفظ في الملف بعد)</p>
+      <div class="sheet card add-table">
+        <table><thead><tr><th class="seq">ت</th><th>الرمز</th><th>الاسم</th><th>المكان</th></tr></thead>
+          <tbody id="add-list"></tbody></table>
+      </div>
+      <p class="message error" id="add-save-msg" hidden></p>
+      <div class="actions add-foot">
+        <button class="btn btn-secondary" data-action="add-another"><span aria-hidden="true">＋</span> إضافة ايتم آخر</button>
+        <button class="btn btn-primary" id="btn-add-save" data-action="add-save"><span aria-hidden="true">💾</span> حفظ وخروج</button>
+        <button class="btn btn-ghost btn-danger" data-action="add-cancel">إلغاء العملية والخروج</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ========== قائمة منبثقة (المطابق / غير المطابق) فوق شاشة المسح ========== -->
   <div class="popup" id="popup" data-kind="" hidden>
     <div class="popup-backdrop" data-action="popup-close"></div>
@@ -315,6 +412,10 @@
       </label>
       <input type="file" id="replace-input" class="visually-hidden"
              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream">
+      <!-- يظهر فقط إذا كان للغرفة ملف -->
+      <button type="button" class="btn btn-secondary" data-menu="add-items" id="menu-add-items" hidden>
+        <span aria-hidden="true">＋</span> إضافة ايتمات جديدة للملف
+      </button>
       <button type="button" class="btn btn-ghost" data-menu="close">إلغاء</button>
     </div>
   </div>
