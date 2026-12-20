@@ -65,16 +65,14 @@ function applyTheme(theme) {
   $$('.theme-toggle').forEach((el) => el.setAttribute('aria-checked', String(theme === 'dark')));
 }
 
-let themeAnimTimer;
 function toggleTheme() {
   const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
   localStorage.setItem('theme', next);   // الاختيار اليدوي يُحفظ
-  // انتقال ناعم للألوان في كل الصفحة أثناء التبديل اليدوي فقط
-  const root = document.documentElement;
-  root.classList.add('theme-anim');
-  clearTimeout(themeAnimTimer);
-  themeAnimTimer = setTimeout(() => root.classList.remove('theme-anim'), 500);
-  applyTheme(next);
+  // تلاشي الصفحة عبر View Transitions: لقطة واحدة يحركها المعالج الرسومي بدل تحريك ألوان كل عنصر.
+  // المتصفحات التي لا تدعمها (أو مع تقليل الحركة) تبدّل فوراً، ومقبض المفتاح ينزلق في الحالتين
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (document.startViewTransition && !reduce) document.startViewTransition(() => applyTheme(next));
+  else applyTheme(next);
 }
 
 // إذا لم يختر المستخدم يدوياً نتبع إعداد الهاتف

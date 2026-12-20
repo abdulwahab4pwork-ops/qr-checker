@@ -27,7 +27,7 @@
   --text-soft:   #46646E;
   --border:      #D3E0CA;
   --primary:     #124559;
-  --primary-soft:#DCE8E0;   /* خلفية مربعات الأيقونات */
+  --primary-soft:rgb(18 69 89 / 0.09);   /* خلفية مربعات الأيقونات */
   --accent:      #598392;
   --on-primary:  #EFF6E0;
   --ok:          #2D6E4A;   /* مطابق */
@@ -46,6 +46,17 @@
   --gap-lg: 24px;
   --shadow:    0 1px 2px rgb(1 22 30 / 0.04), 0 4px 14px rgb(1 22 30 / 0.05);
   --shadow-lg: 0 12px 40px rgb(1 22 30 / 0.18);
+  /* الزجاج */
+  --glass:        rgb(250 252 245 / 0.55);
+  --glass-strong: rgb(250 252 245 / 0.72);
+  --glass-tint:   rgb(250 252 245 / 0.5);  /* تعبئة الأزرار الثانوية والحقول (فاتحة لتبقى نصوصها مقروءة) */
+  --glass-border: rgb(255 255 255 / 0.75);
+  --glass-edge:   inset 0 1px 0 rgb(255 255 255 / 0.85), inset 0 -1px 0 rgb(18 69 89 / 0.05);
+  --primary-glass: linear-gradient(180deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0) 55%), rgb(18 69 89 / 0.92);
+  --bg-art:
+    radial-gradient(60% 45% at 100% 0%, rgb(174 195 176 / 0.75), transparent 70%),
+    radial-gradient(55% 40% at 0% 55%, rgb(89 131 146 / 0.30), transparent 70%),
+    radial-gradient(60% 45% at 85% 100%, rgb(174 195 176 / 0.55), transparent 70%);
   color-scheme: light;
 }
 
@@ -57,7 +68,7 @@
   --text-soft:   #AEC3B0;
   --border:      #17404F;
   --primary:     #AEC3B0;
-  --primary-soft:#124559;
+  --primary-soft:rgb(89 131 146 / 0.22);
   --accent:      #598392;
   --on-primary:  #01161E;
   --ok:          #8CCB9E;
@@ -71,6 +82,16 @@
   --toast-accent:#AEC3B0;
   --shadow:    0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-lg: 0 16px 48px rgb(0 0 0 / 0.55);
+  --glass:        rgb(89 131 146 / 0.10);
+  --glass-strong: rgb(8 37 48 / 0.72);
+  --glass-tint:   rgb(174 195 176 / 0.07);
+  --glass-border: rgb(174 195 176 / 0.16);
+  --glass-edge:   inset 0 1px 0 rgb(239 246 224 / 0.08), inset 0 -1px 0 rgb(0 0 0 / 0.2);
+  --primary-glass: linear-gradient(180deg, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0) 55%), rgb(174 195 176 / 0.92);
+  --bg-art:
+    radial-gradient(65% 45% at 100% 0%, rgb(18 69 89 / 0.85), transparent 70%),
+    radial-gradient(55% 40% at 0% 60%, rgb(89 131 146 / 0.22), transparent 70%),
+    radial-gradient(60% 45% at 90% 100%, rgb(18 69 89 / 0.6), transparent 70%);
   color-scheme: dark;
 }
 
@@ -156,10 +177,8 @@ button, select, input { font: inherit; color: inherit; }
     inset 0 1px 1px rgb(255 255 255 / 0.9),
     inset 0 -2px 6px rgb(18 69 89 / 0.10),
     0 1px 2px rgb(1 22 30 / 0.06);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   cursor: pointer;
   direction: ltr;                    /* الحركة يسار/يمين ثابتة كما في التصميم */
-  transition: background 0.45s, border-color 0.45s, box-shadow 0.45s;
 }
 .theme-knob {
   position: absolute;
@@ -169,16 +188,33 @@ button, select, input { font: inherit; color: inherit; }
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #2A6478, #124559 70%);
   color: #EFF6E0;
-  box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.25),
-    0 0 0 1px rgb(255 255 255 / 0.35),
-    0 4px 14px 2px rgb(89 131 146 / 0.55);     /* التوهج */
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.25), 0 2px 6px rgb(1 22 30 / 0.3);
   transform: translate(0, -50%);
   transition:
     transform 0.5s cubic-bezier(.65, 0, .25, 1.25),
-    background 0.45s, color 0.45s, box-shadow 0.45s;
+    color 0.3s;
+  will-change: transform;
 }
+/* طبقتان تتلاشيان بالشفافية فقط (رخيصة): لون المقبض الليلي، والتوهج النهاري */
+.theme-knob::before, .theme-knob::after {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  transition: opacity 0.4s;
+}
+.theme-knob::before {
+  background: radial-gradient(circle at 35% 30%, #CBDACC, #AEC3B0 70%);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.5);
+  opacity: 0;
+}
+.theme-knob::after {
+  z-index: -1;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35), 0 4px 14px 2px rgb(89 131 146 / 0.55);   /* التوهج */
+}
+.theme-toggle[aria-checked="true"] .theme-knob::before { opacity: 1; }
+.theme-toggle[aria-checked="true"] .theme-knob::after  { opacity: 0; }
 .ti {
+  position: relative; z-index: 1;
   grid-area: 1 / 1;
   width: 18px; height: 18px;
   fill: none; stroke: currentColor; stroke-width: 2;
@@ -198,26 +234,17 @@ button, select, input { font: inherit; color: inherit; }
 }
 .theme-toggle[aria-checked="true"] .theme-knob {
   transform: translate(calc(72px - 2px - var(--knob) - var(--pad) * 2), -50%);
-  background: radial-gradient(circle at 35% 30%, #CBDACC, #AEC3B0 70%);
   color: #01161E;
-  box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.5),
-    0 2px 6px rgb(0 0 0 / 0.45);
 }
 .theme-toggle[aria-checked="true"] .ti-sun  { opacity: 0; transform: rotate(90deg) scale(0.4); }
 .theme-toggle[aria-checked="true"] .ti-moon { opacity: 1; transform: rotate(0) scale(1); }
-.theme-toggle:active .theme-knob { width: calc(var(--knob) + 6px); }
-.theme-toggle[aria-checked="true"]:active .theme-knob { margin-left: -6px; }
 
-/* انتقال ألوان الصفحة كلها لحظة التبديل (يُضاف من app.js لنصف ثانية) */
-.theme-anim *, .theme-anim *::before, .theme-anim *::after {
-  transition: background-color 0.45s, border-color 0.45s, color 0.45s, fill 0.45s, box-shadow 0.45s !important;
-}
-.theme-anim .theme-knob {
-  transition: transform 0.5s cubic-bezier(.65, 0, .25, 1.25), background 0.45s, color 0.45s, box-shadow 0.45s !important;
-}
-.theme-anim .ti { transition: opacity 0.35s, transform 0.5s cubic-bezier(.65, 0, .25, 1.25) !important; }
-.theme-anim body { transition: background-color 0.45s, color 0.45s; }
+/* تلاشي الصفحة عند التبديل (View Transitions): لقطة واحدة على المعالج الرسومي.
+   المفتاح نفسه خارج اللقطة حتى يظهر انزلاق المقبض الحقيقي بدل نسخة باهتة منه */
+.theme-toggle { view-transition-name: theme-toggle; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.35s; }
+::view-transition-old(theme-toggle) { display: none; }
+::view-transition-new(theme-toggle) { animation: none; }
 
 /* ===== الأزرار ===== */
 .btn {
@@ -884,8 +911,112 @@ body.popup-open { overflow: hidden; }
   #screen-scan .frame    { width: auto; height: 72%; }   /* يبقى المربع داخل الكاميرا المنخفضة */
 }
 
-/* تقليل الحركة: التبديل فوري بدون انزلاق أو تلاشي */
+/* تقليل الحركة: التبديل فوري بدون انزلاق */
 @media (prefers-reduced-motion: reduce) {
-  .theme-anim *, .theme-anim *::before, .theme-anim *::after,
-  .theme-knob, .ti { transition: none !important; }
+  .theme-knob, .theme-knob::before, .theme-knob::after, .ti { transition: none !important; }
+}
+
+/* =====================================================================
+   الطابع الزجاجي (glassmorphism) لكل الواجهات
+   - خلفية ثابتة من تدرجات اللوحة خلف التطبيق (لا تتحرك → بلا كلفة أثناء التمرير)
+   - البطاقات والأزرار والحقول شبه شفافة بحافة لامعة؛ لا تمر فوق محتوى آخر
+     فلا تحتاج تمويهاً حقيقياً
+   - التمويه الحقيقي (backdrop-filter) فقط للعناصر العائمة: النوافذ المنبثقة،
+     شريط التراجع، وأزرار الكاميرا — حفاظاً على السلاسة في الهواتف
+   ===================================================================== */
+body::before {
+  content: "";
+  position: fixed; inset: 0;
+  z-index: -1;
+  background: var(--bg-art);
+  pointer-events: none;
+}
+
+/* الأسطح الزجاجية */
+.card, .choice, .folder, .list, .scan-list, .tabs, .last-scan, .counter,
+.search-input, .add-form input, .btn-secondary, .btn-file, .icon-btn, .stat,
+.result[data-status="idle"], .result[data-status="info"] {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-edge), var(--shadow);
+}
+.icon-btn, .btn-secondary, .search-input, .add-form input { background: var(--glass-tint); }
+.btn-file { border: 2px dashed var(--accent); }
+.tabs { box-shadow: var(--glass-edge); }
+.field select { background: var(--glass-tint); border: 1px solid var(--glass-border); }
+.search-input:focus, .add-form input:focus { background: var(--glass-strong); border-color: var(--accent); }
+
+/* حالات ملونة: زجاج ملوّن بلون الحالة */
+.last-scan { border-inline-start: 4px solid var(--status, var(--glass-border)); }
+@supports (color: color-mix(in srgb, red 50%, transparent)) {
+  .counter-ok  { background: color-mix(in srgb, var(--ok-bg) 70%, transparent);  color: var(--ok); }
+  .counter-bad { background: color-mix(in srgb, var(--bad-bg) 70%, transparent); color: var(--bad); }
+  .stat { background: color-mix(in srgb, var(--status-bg) 75%, transparent); }
+  .folder.done { background: color-mix(in srgb, var(--ok-bg) 75%, transparent); border-color: var(--ok); }
+  .result:not([data-status="idle"]):not([data-status="info"]) {
+    background: color-mix(in srgb, var(--status-bg) 80%, transparent);
+    box-shadow: var(--glass-edge), var(--shadow);
+  }
+}
+.result[data-status="idle"] { border-style: dashed; border-inline-start: 4px solid var(--glass-border); }
+.message.error, .message.success { box-shadow: var(--glass-edge); }
+
+/* الأزرار الرئيسية: زجاج ملوّن بلمعة علوية */
+.btn-primary {
+  background: var(--primary-glass);
+  border: 1px solid rgb(255 255 255 / 0.25);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 8px 20px -8px var(--primary);
+}
+[data-theme="dark"] .btn-primary { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 8px 24px -10px rgb(174 195 176 / 0.5); }
+.btn-warn {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0) 55%), var(--warn);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+.btn-ghost:active, .folder-tool:active { background: var(--glass-tint); }
+.tab[aria-selected="true"] { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 2px 8px -2px rgb(1 22 30 / 0.25); }
+
+/* الجداول: ترويسة ثابتة شبه معتمة حتى لا تختلط بالصفوف تحتها */
+.sheet th { background: var(--glass-strong); }
+[data-theme="light"] .sheet th { background: rgb(239 246 224 / 0.94); }
+[data-theme="dark"]  .sheet th { background: rgb(8 37 48 / 0.96); }
+.sheet th, .sheet td, .list li { border-color: var(--glass-border); }
+
+/* النوافذ المنبثقة ورسالة التأكيد: زجاج حقيقي مموّه */
+.popup-backdrop { background: rgb(1 22 30 / 0.35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.popup-box {
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  border-top-width: 4px;
+  box-shadow: var(--glass-edge), var(--shadow-lg);
+}
+.popup[data-kind="matched"] .popup-box { border-top-color: var(--ok); }
+.popup[data-kind="unreg"]   .popup-box { border-top-color: var(--bad); }
+.confirm-box { border-top-color: var(--warn); }
+.popup-list { background: transparent; border-top-color: var(--glass-border); }
+.confirm-icon { box-shadow: var(--glass-edge); }
+
+/* شريط التراجع: زجاج داكن في الوضعين */
+.undo-toast {
+  background: rgb(1 22 30 / 0.72);
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgb(174 195 176 / 0.18);
+  box-shadow: inset 0 1px 0 rgb(239 246 224 / 0.08), var(--shadow-lg);
+}
+[data-theme="dark"] .undo-toast { background: rgb(18 69 89 / 0.6); }
+
+/* أزرار وشارات فوق الكاميرا */
+.torch-btn, .zoom-badge {
+  background: rgb(1 22 30 / 0.4);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border: 1px solid rgb(239 246 224 / 0.22);
+}
+.torch-btn[aria-pressed="true"] { background: rgb(239 246 224 / 0.9); }
+.camera { box-shadow: var(--shadow); border: 1px solid var(--glass-border); }
+.camera-msg { background: var(--glass-strong); }
+
+/* المتصفحات بلا دعم للتمويه: نرفع العتامة حتى يبقى النص مقروءاً */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .popup-box { background: var(--bg); }
+  .undo-toast { background: #01161E; }
 }
