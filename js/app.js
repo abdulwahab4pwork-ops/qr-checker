@@ -726,8 +726,11 @@ async function replaceRoomFile(dept, room, file) {
   const msg = $('#rooms-message');
   try {
     const old = await loadSession(room.id).catch(() => null);
-    if (old && (old.matchedRows.length || old.unregistered.length)
-        && !(await askConfirm('سوف تفقد تقدمك في الجلسة السابقة لهذه الغرفة'))) return;
+    // تحذير دائماً بعد اختيار الملف، مع ذكر فقدان التقدم إذا كان في الغرفة مسح سابق
+    const progress = old && (old.matchedRows.length || old.unregistered.length);
+    const text = `سيتم استبدال ملف غرفة "${room.name}"${old ? ` (${old.fileName})` : ''} بالملف "${file.name}"`
+      + (progress ? '، وستفقد كل التقدم في هذه الغرفة' : '');
+    if (!(await askConfirm(text))) return;
 
     showMessage('جاري قراءة الملف…', false, msg);
     const buffer = await readFileBuffer(file);

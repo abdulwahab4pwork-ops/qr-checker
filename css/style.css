@@ -885,7 +885,7 @@ body.popup-open { overflow: hidden; }
   color: var(--warn);
   font-size: 28px; font-weight: 700;
 }
-.confirm-text { margin: 0; font-size: 17px; font-weight: 600; }
+.confirm-text { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .confirm-box .actions-row { display: flex; gap: 12px; width: 100%; }
 .confirm-box .btn { flex: 1; }
 .btn-warn { background: var(--warn); border-color: var(--warn); color: var(--on-primary); }
