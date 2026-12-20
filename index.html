@@ -300,6 +300,25 @@
     </div>
   </div>
 
+  <!-- ========== خيارات الغرفة (زر القلم): تعديل الاسم أو استبدال الملف ========== -->
+  <div class="popup" id="room-menu" hidden>
+    <div class="popup-backdrop" data-menu="close"></div>
+    <div class="popup-box menu-box" role="dialog" aria-modal="true" aria-labelledby="room-menu-title">
+      <h2 class="popup-title" id="room-menu-title"></h2>
+      <p class="hint" id="room-menu-file"></p>
+      <button type="button" class="btn btn-secondary" data-menu="rename">
+        <span aria-hidden="true">✎</span> تعديل اسم الغرفة
+      </button>
+      <!-- label وليس زر: فتح اختيار الملف يجب أن يكون بضغطة مباشرة حتى يعمل في الآيفون -->
+      <label class="btn btn-secondary" for="replace-input">
+        <span aria-hidden="true">📂</span> استبدال الملف
+      </label>
+      <input type="file" id="replace-input" class="visually-hidden"
+             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream">
+      <button type="button" class="btn btn-ghost" data-menu="close">إلغاء</button>
+    </div>
+  </div>
+
   <!-- ========== شريط التراجع عن الحذف (5 ثوانٍ) ========== -->
   <div class="undo-toast" id="undo-toast" role="status" aria-live="polite" hidden>
     <div class="undo-row">

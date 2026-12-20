@@ -811,6 +811,12 @@ button.counter:active { opacity: 0.7; }
 .popup-list td.seq { white-space: nowrap; }
 body.popup-open { overflow: hidden; }
 
+/* ===== قائمة خيارات الغرفة ===== */
+.menu-box { max-width: 400px; gap: 12px; padding: var(--gap-lg) var(--gap) var(--gap); border-color: var(--primary); }
+.menu-box .popup-title { text-align: center; overflow-wrap: anywhere; }
+.menu-box .hint { margin: -4px 0 4px; text-align: center; overflow-wrap: anywhere; }
+.menu-box .btn { width: 100%; }
+
 /* ===== شريط التراجع عن الحذف ===== */
 .undo-toast {
   position: fixed;

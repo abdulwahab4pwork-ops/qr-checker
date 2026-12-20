@@ -18,6 +18,7 @@ let current = 'mode';
 
 function show(name) {
   closePopup();
+  closeRoomMenu();
   closeConfirm(false);
   // مغادرة شاشة المسح تعني إيقاف الكاميرا
   if (current === 'scan' && name !== 'scan') { stopCamera(); torchWanted = false; }
@@ -50,6 +51,7 @@ window.addEventListener('popstate', () => {
   if (current === 'mode') return;
   if (importing) return syncHistory();   // لا نغادر أثناء إضافة الغرف من الفولدر
   if (confirmDone) { closeConfirm(false); return syncHistory(); }   // الرجوع = تراجع
+  if (!roomMenu.hidden) { closeRoomMenu(); return syncHistory(); }
   if (popupKind) { closePopup(); return syncHistory(); }   // الرجوع يغلق القائمة المنبثقة أولاً
   goBack();
 });
@@ -476,7 +478,7 @@ function folderItem(icon, name, meta, onOpen, onRename, onDelete) {
     b.addEventListener('click', fn);
     return b;
   };
-  li.append(open, tool('تعديل اسم', '✎', onRename), tool('حذف', '🗑', onDelete));
+  li.append(open, tool('تعديل', '✎', onRename), tool('حذف', '🗑', onDelete));
   li.dataset.key = searchKey(name);   // للبحث
   return li;
 }
@@ -630,14 +632,7 @@ function renderRooms() {
   const items = dept.rooms.map((r) => folderItem(
     '🚪', r.name, 'لا يوجد ملف',
     () => openRoom(r),
-    async () => {
-      const name = askName('اسم الغرفة', r.name);
-      if (!name) return;
-      r.name = name;
-      await persistTree();
-      refreshDeptFile(dept);
-      renderRooms();
-    },
+    () => openRoomMenu(dept, r),
     async () => {
       if (!confirm(`حذف غرفة "${r.name}" مع ملفها وتقدّم المسح؟`)) return;
       // نسخة للتراجع: الغرفة ومكانها وجلستها مع ملفها
@@ -677,6 +672,85 @@ function renderRooms() {
       console.warn('IndexedDB:', err);
     }
   });
+}
+
+/* ===== خيارات الغرفة (زر القلم): تعديل الاسم أو استبدال الملف ===== */
+const roomMenu = $('#room-menu');
+const replaceInput = $('#replace-input');
+let menuTarget = null;             // { dept, room }
+
+async function openRoomMenu(dept, room) {
+  menuTarget = { dept, room };
+  $('#room-menu-title').textContent = room.name;
+  $('#room-menu-file').textContent = '';
+  roomMenu.hidden = false;
+  document.body.classList.add('popup-open');
+  try {
+    const s = await peekSession(room.id);
+    if (menuTarget?.room === room) $('#room-menu-file').textContent = s ? `الملف الحالي: ${s.fileName}` : 'لا يوجد ملف';
+  } catch (err) {
+    console.warn('IndexedDB:', err);
+  }
+}
+
+function closeRoomMenu() {
+  if (roomMenu.hidden) return;
+  roomMenu.hidden = true;
+  if (!popupKind && !confirmDone) document.body.classList.remove('popup-open');
+}
+
+roomMenu.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-menu]');
+  if (!b) return;
+  const target = menuTarget;
+  closeRoomMenu();
+  if (b.dataset.menu !== 'rename' || !target) return;
+  const name = askName('اسم الغرفة', target.room.name);
+  if (!name) return;
+  target.room.name = name;
+  await persistTree();
+  refreshDeptFile(target.dept);
+  if (current === 'rooms') renderRooms();
+});
+
+replaceInput.addEventListener('change', () => {
+  const file = replaceInput.files[0];
+  replaceInput.value = '';   // للسماح باختيار نفس الملف مرة أخرى
+  const target = menuTarget;
+  closeRoomMenu();
+  if (file && target) replaceRoomFile(target.dept, target.room, file);
+});
+
+// استبدال ملف الغرفة: جلسة جديدة بالملف الجديد (التقدم السابق يُحذف بعد التأكيد)، مع إمكانية التراجع
+async function replaceRoomFile(dept, room, file) {
+  const msg = $('#rooms-message');
+  try {
+    const old = await loadSession(room.id).catch(() => null);
+    if (old && (old.matchedRows.length || old.unregistered.length)
+        && !(await askConfirm('سوف تفقد تقدمك في الجلسة السابقة لهذه الغرفة'))) return;
+
+    showMessage('جاري قراءة الملف…', false, msg);
+    const buffer = await readFileBuffer(file);
+    const table = await readTable(buffer.slice(0));
+    const session = blankSession({ fileName: file.name, buffer, table }, guessColumns(table));
+    session.imported = true;   // العمودان مخمّنان: يُعرضان للتأكيد عند فتح الغرفة
+    await startSession(room.id, session);
+    if (state.key === room.id) { state.session = state.table = state.index = state.rows = null; files = {}; }
+    refreshDeptFile(dept);
+    showMessage('', false, msg);
+    if (current === 'rooms') renderRooms();
+
+    showUndo(`تم استبدال ملف غرفة "${room.name}"`, async () => {
+      if (old) await startSession(room.id, old);
+      else await clearSession(room.id);
+      if (state.key === room.id) { state.session = state.table = state.index = state.rows = null; files = {}; }
+      refreshDeptFile(dept);
+      if (current === 'rooms') renderRooms();
+    });
+  } catch (err) {
+    console.error(err);
+    showMessage(err instanceof UserError ? err.message : MSG.broken, true, msg);
+  }
 }
 
 function openRoom(room) {
