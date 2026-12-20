@@ -638,6 +638,29 @@ button.counter:active { opacity: 0.7; }
 .popup-list td.seq { white-space: nowrap; }
 body.popup-open { overflow: hidden; }
 
+/* ===== رسالة التأكيد ===== */
+.confirm { z-index: 60; }
+.confirm-box {
+  max-width: 400px;
+  align-items: center;
+  gap: var(--gap);
+  padding: var(--gap-lg) var(--gap);
+  border-color: var(--warn);
+  text-align: center;
+}
+.confirm-icon {
+  display: grid; place-items: center;
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 28px; font-weight: 700;
+}
+.confirm-text { margin: 0; font-size: 17px; font-weight: 600; }
+.confirm-box .actions-row { display: flex; gap: 12px; width: 100%; }
+.confirm-box .btn { flex: 1; }
+.btn-warn { background: var(--warn); border-color: var(--warn); color: var(--on-primary); }
+
 /* ===== شاشة المسح عند تدوير الهاتف أفقياً: الكاميرا في جهة والعدادات والنتيجة والأزرار في الجهة الأخرى ===== */
 @media (orientation: landscape) and (max-height: 600px) {
   #screen-scan {

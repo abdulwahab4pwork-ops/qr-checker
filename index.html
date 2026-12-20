@@ -165,6 +165,10 @@
     <footer class="actions">
       <!-- يظهر فقط إذا وُجدت جلسة سابقة غير منتهية -->
       <button class="btn btn-secondary" id="btn-resume" data-action="resume" hidden>متابعة الجلسة السابقة</button>
+      <!-- يظهر مع زر المتابعة: يعيد مسح نفس الملف من الصفر -->
+      <button class="btn btn-secondary" id="btn-restart" data-action="restart" hidden>
+        <span aria-hidden="true">↺</span> البدء بجلسة جديدة
+      </button>
       <button class="btn btn-primary" id="btn-start" data-action="start" disabled>ابدأ المسح</button>
       <!-- يظهر عند وجود ملف مختار أو محفوظ -->
       <button class="btn btn-ghost btn-danger" id="btn-delete-file" data-action="delete-file" hidden>
@@ -257,6 +261,19 @@
         <button type="button" class="icon-btn" data-action="popup-close" aria-label="إغلاق"><span aria-hidden="true">✕</span></button>
       </header>
       <div class="sheet popup-list" id="popup-list"></div>
+    </div>
+  </div>
+
+  <!-- ========== رسالة تأكيد (بدل confirm حتى تكون الأزرار بالعربي على كل الهواتف) ========== -->
+  <div class="popup confirm" id="confirm" hidden>
+    <div class="popup-backdrop" data-confirm="no"></div>
+    <div class="popup-box confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text">
+      <span class="confirm-icon" aria-hidden="true">!</span>
+      <p class="confirm-text" id="confirm-text"></p>
+      <div class="actions-row">
+        <button type="button" class="btn btn-secondary" data-confirm="no">تراجع</button>
+        <button type="button" class="btn btn-primary btn-warn" data-confirm="yes">موافق</button>
+      </div>
     </div>
   </div>
 

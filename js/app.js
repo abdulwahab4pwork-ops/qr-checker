@@ -18,6 +18,7 @@ let current = 'mode';
 
 function show(name) {
   closePopup();
+  closeConfirm(false);
   // مغادرة شاشة المسح تعني إيقاف الكاميرا
   if (current === 'scan' && name !== 'scan') { stopCamera(); torchWanted = false; }
 
@@ -48,6 +49,7 @@ window.addEventListener('popstate', () => {
   if (ignorePop) { ignorePop = false; return; }
   if (current === 'mode') return;
   if (importing) return syncHistory();   // لا نغادر أثناء إضافة الغرف من الفولدر
+  if (confirmDone) { closeConfirm(false); return syncHistory(); }   // الرجوع = تراجع
   if (popupKind) { closePopup(); return syncHistory(); }   // الرجوع يغلق القائمة المنبثقة أولاً
   goBack();
 });
@@ -87,6 +89,7 @@ const nameSel = $('#name-col');
 const qrSel = $('#qr-col');
 const btnStart = $('#btn-start');
 const btnResume = $('#btn-resume');
+const btnRestart = $('#btn-restart');
 const btnDelete = $('#btn-delete-file');
 
 // الملف المختار حالياً قبل بدء الجلسة
@@ -246,7 +249,7 @@ async function createSession() {
   await startSession(ctx.key, session);
   // طلب تخزين دائم حتى لا يحذف المتصفح الجلسة عند امتلاء المساحة
   navigator.storage?.persist?.().catch(() => {});
-  btnResume.hidden = false;
+  btnResume.hidden = btnRestart.hidden = false;
   btnResume.textContent = `متابعة الجلسة السابقة (${session.fileName})`;
   btnDelete.hidden = false;
   enterScan(session, picked.table);   // يحدّث ملف الدائرة المشترك أيضاً (loadOthers)
@@ -270,6 +273,61 @@ async function resume() {
   }
 }
 
+// بدء مسح نفس الملف من جديد: نفس الملف والأعمدة، مع تصفير التقدم السابق
+async function restart() {
+  if (opening) return;
+  opening = true;
+  try {
+    const old = await loadSession(ctx.key);
+    if (!old) throw new UserError('لم أجد جلسة محفوظة');
+    // التحذير فقط إذا مُسح ايتم واحد على الأقل
+    if ((old.matchedRows.length || old.unregistered.length)
+        && !(await askConfirm('سوف تفقد تقدمك في الجلسة السابقة'))) return;
+    showMessage('جاري تجهيز الجلسة…');
+    const table = await readTable(old.fileBuffer.slice(0), old.sheetName);
+    const session = {
+      ...blankSession({ fileName: old.fileName, buffer: old.fileBuffer, table }, old),
+      sheetName: old.sheetName,
+      headerRow: old.headerRow,
+    };
+    await saveSession(ctx.key, session);   // الملف نفسه محفوظ مسبقاً، نستبدل التقدم فقط
+    files = {};
+    showMessage('');
+    enterScan(session, table);
+  } catch (err) {
+    console.error(err);
+    showMessage(err instanceof UserError ? err.message : MSG.broken, true);
+  } finally {
+    opening = false;
+  }
+}
+
+/* ===== رسالة تأكيد بأزرار تراجع/موافق؛ تعيد true عند الموافقة ===== */
+const confirmBox = $('#confirm');
+let confirmDone = null;
+
+function askConfirm(text) {
+  confirmDone?.(false);
+  $('#confirm-text').textContent = text;
+  confirmBox.hidden = false;
+  document.body.classList.add('popup-open');
+  return new Promise((resolve) => { confirmDone = resolve; });
+}
+
+function closeConfirm(answer) {
+  if (!confirmDone) return;
+  const done = confirmDone;
+  confirmDone = null;
+  confirmBox.hidden = true;
+  if (!popupKind) document.body.classList.remove('popup-open');
+  done(answer);
+}
+
+confirmBox.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-confirm]');
+  if (b) closeConfirm(b.dataset.confirm === 'yes');
+});
+
 async function newSession() {
   if (!confirm('سيتم حذف الجلسة الحالية من الجهاز. هل حفظت الملفات؟')) return;
   await clearSession(ctx.key);
@@ -285,7 +343,7 @@ function openHome() {
   picked = null;
   fileInfo.hidden = true;
   btnStart.disabled = true;
-  btnResume.hidden = true;
+  btnResume.hidden = btnRestart.hidden = true;
   btnDelete.hidden = true;
   showMessage('');
 
@@ -304,7 +362,7 @@ async function checkSaved() {
     const saved = await peekSession(key);
     if (saved?.imported && key === ctx.key) return await showImported(key);
     if (saved && key === ctx.key) {
-      btnResume.hidden = false;
+      btnResume.hidden = btnRestart.hidden = false;
       btnResume.textContent = `متابعة الجلسة السابقة (${saved.fileName})`;
       btnDelete.hidden = false;
     }
@@ -1391,6 +1449,7 @@ const actions = {
   'toggle-theme': toggleTheme,
   start: startNew,
   resume,
+  restart,
   'delete-file': deleteFile,
   finish: openResults,
   undo,
