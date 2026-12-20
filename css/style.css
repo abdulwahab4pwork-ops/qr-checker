@@ -1,3 +1,21 @@
+/* ===== الخط: Tajawal مضمَّن محلياً حتى يعمل أوفلاين (رخصة OFL في vendor/fonts) ===== */
+@font-face { font-family: 'Tajawal'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(../vendor/fonts/tajawal-400-arabic.woff2) format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
+@font-face { font-family: 'Tajawal'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(../vendor/fonts/tajawal-400-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Tajawal'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url(../vendor/fonts/tajawal-500-arabic.woff2) format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
+@font-face { font-family: 'Tajawal'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url(../vendor/fonts/tajawal-500-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Tajawal'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url(../vendor/fonts/tajawal-700-arabic.woff2) format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
+@font-face { font-family: 'Tajawal'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url(../vendor/fonts/tajawal-700-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Tajawal'; font-style: normal; font-weight: 800; font-display: swap;
+  src: url(../vendor/fonts/tajawal-800-arabic.woff2) format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
+@font-face { font-family: 'Tajawal'; font-style: normal; font-weight: 800; font-display: swap;
+  src: url(../vendor/fonts/tajawal-800-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
 /* ===== الألوان =====
    اللوحة: #01161E · #124559 · #598392 · #AEC3B0 · #EFF6E0
    كل الألوان عبر متغيرات فقط. تباين النصوص ≥ 4.5:1 في الوضعين */
@@ -72,9 +90,9 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  font-family: "Tajawal", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.6;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
 }
@@ -121,6 +139,85 @@ button, select, input { font: inherit; color: inherit; }
   transition: transform 0.1s, background-color 0.2s;
 }
 .icon-btn:active { transform: scale(0.94); }
+
+/* ===== مفتاح الوضع الليلي/النهاري (مسار زجاجي + مقبض ينزلق) =====
+   نهاري: المقبض يسار، أزرق بحري مع شمس وتوهج. ليلي: المقبض يمين، مريمي مع قمر */
+.theme-toggle {
+  --knob: 30px;
+  --pad: 5px;
+  position: relative;
+  flex: none;
+  width: 72px; height: 44px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.75);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgb(18 69 89 / 0.10), rgb(18 69 89 / 0.04));
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.9),
+    inset 0 -2px 6px rgb(18 69 89 / 0.10),
+    0 1px 2px rgb(1 22 30 / 0.06);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  cursor: pointer;
+  direction: ltr;                    /* الحركة يسار/يمين ثابتة كما في التصميم */
+  transition: background 0.45s, border-color 0.45s, box-shadow 0.45s;
+}
+.theme-knob {
+  position: absolute;
+  top: 50%; left: var(--pad);
+  width: var(--knob); height: var(--knob);
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #2A6478, #124559 70%);
+  color: #EFF6E0;
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.25),
+    0 0 0 1px rgb(255 255 255 / 0.35),
+    0 4px 14px 2px rgb(89 131 146 / 0.55);     /* التوهج */
+  transform: translate(0, -50%);
+  transition:
+    transform 0.5s cubic-bezier(.65, 0, .25, 1.25),
+    background 0.45s, color 0.45s, box-shadow 0.45s;
+}
+.ti {
+  grid-area: 1 / 1;
+  width: 18px; height: 18px;
+  fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+  transition: opacity 0.35s, transform 0.5s cubic-bezier(.65, 0, .25, 1.25);
+}
+.ti-sun  { opacity: 1; transform: rotate(0) scale(1); }
+.ti-moon { opacity: 0; transform: rotate(-90deg) scale(0.4); }
+
+.theme-toggle[aria-checked="true"] {
+  border-color: rgb(174 195 176 / 0.22);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.07));
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.08),
+    inset 0 -2px 6px rgb(0 0 0 / 0.35),
+    0 1px 2px rgb(0 0 0 / 0.4);
+}
+.theme-toggle[aria-checked="true"] .theme-knob {
+  transform: translate(calc(72px - 2px - var(--knob) - var(--pad) * 2), -50%);
+  background: radial-gradient(circle at 35% 30%, #CBDACC, #AEC3B0 70%);
+  color: #01161E;
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.5),
+    0 2px 6px rgb(0 0 0 / 0.45);
+}
+.theme-toggle[aria-checked="true"] .ti-sun  { opacity: 0; transform: rotate(90deg) scale(0.4); }
+.theme-toggle[aria-checked="true"] .ti-moon { opacity: 1; transform: rotate(0) scale(1); }
+.theme-toggle:active .theme-knob { width: calc(var(--knob) + 6px); }
+.theme-toggle[aria-checked="true"]:active .theme-knob { margin-left: -6px; }
+
+/* انتقال ألوان الصفحة كلها لحظة التبديل (يُضاف من app.js لنصف ثانية) */
+.theme-anim *, .theme-anim *::before, .theme-anim *::after {
+  transition: background-color 0.45s, border-color 0.45s, color 0.45s, fill 0.45s, box-shadow 0.45s !important;
+}
+.theme-anim .theme-knob {
+  transition: transform 0.5s cubic-bezier(.65, 0, .25, 1.25), background 0.45s, color 0.45s, box-shadow 0.45s !important;
+}
+.theme-anim .ti { transition: opacity 0.35s, transform 0.5s cubic-bezier(.65, 0, .25, 1.25) !important; }
+.theme-anim body { transition: background-color 0.45s, color 0.45s; }
 
 /* ===== الأزرار ===== */
 .btn {
@@ -785,4 +882,10 @@ body.popup-open { overflow: hidden; }
   #screen-scan.list-open .result { min-height: 0; }
   #screen-scan.list-open .camera { min-height: 0; }
   #screen-scan .frame    { width: auto; height: 72%; }   /* يبقى المربع داخل الكاميرا المنخفضة */
+}
+
+/* تقليل الحركة: التبديل فوري بدون انزلاق أو تلاشي */
+@media (prefers-reduced-motion: reduce) {
+  .theme-anim *, .theme-anim *::before, .theme-anim *::after,
+  .theme-knob, .ti { transition: none !important; }
 }

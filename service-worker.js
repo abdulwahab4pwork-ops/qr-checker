@@ -1,5 +1,5 @@
 // غيّر رقم الإصدار عند أي تعديل في الملفات حتى يُحدَّث الكاش عند المستخدمين
-const CACHE = 'qr-checker-v39';
+const CACHE = 'qr-checker-v41';
 
 // كل ملفات التطبيق (مسارات نسبية لتعمل على أي استضافة أو مجلد فرعي)
 const FILES = [
@@ -16,6 +16,14 @@ const FILES = [
   './vendor/jsQR.js',
   './vendor/zxing/zxing-reader.js',
   './vendor/zxing/zxing_reader.wasm',
+  './vendor/fonts/tajawal-400-arabic.woff2',
+  './vendor/fonts/tajawal-400-latin.woff2',
+  './vendor/fonts/tajawal-500-arabic.woff2',
+  './vendor/fonts/tajawal-500-latin.woff2',
+  './vendor/fonts/tajawal-700-arabic.woff2',
+  './vendor/fonts/tajawal-700-latin.woff2',
+  './vendor/fonts/tajawal-800-arabic.woff2',
+  './vendor/fonts/tajawal-800-latin.woff2',
   './icons/icon-192.png',
   './icons/icon-512.png',
 ];

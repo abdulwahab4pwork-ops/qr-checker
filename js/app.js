@@ -61,13 +61,19 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   // لون شريط المتصفح/الحالة يطابق خلفية التطبيق
   $('meta[name="theme-color"]').content = theme === 'dark' ? '#01161E' : '#EFF6E0';
-  // الأيقونة تعرض الوضع الذي سننتقل إليه
-  $$('.theme-icon').forEach((el) => { el.textContent = theme === 'dark' ? '☀' : '☾'; });
+  // مفتاح التبديل: مفعَّل = ليلي (المقبض يتحرك والأيقونة تتبدل عبر CSS)
+  $$('.theme-toggle').forEach((el) => el.setAttribute('aria-checked', String(theme === 'dark')));
 }
 
+let themeAnimTimer;
 function toggleTheme() {
   const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
   localStorage.setItem('theme', next);   // الاختيار اليدوي يُحفظ
+  // انتقال ناعم للألوان في كل الصفحة أثناء التبديل اليدوي فقط
+  const root = document.documentElement;
+  root.classList.add('theme-anim');
+  clearTimeout(themeAnimTimer);
+  themeAnimTimer = setTimeout(() => root.classList.remove('theme-anim'), 500);
   applyTheme(next);
 }
 
