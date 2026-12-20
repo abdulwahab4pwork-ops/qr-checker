@@ -638,6 +638,53 @@ button.counter:active { opacity: 0.7; }
 .popup-list td.seq { white-space: nowrap; }
 body.popup-open { overflow: hidden; }
 
+/* ===== شريط التراجع عن الحذف ===== */
+.undo-toast {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  transform: translateX(-50%);
+  width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-width: 536px;
+  overflow: hidden;
+  background: var(--text);
+  color: var(--bg);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  animation: undo-in 0.2s ease-out;
+}
+@keyframes undo-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+.undo-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 8px; padding-inline-start: 14px; }
+.undo-count {
+  display: grid; place-items: center;
+  flex: none;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--warn);
+  color: var(--warn);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.undo-text { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.undo-btn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #5BBBA5;                 /* لون الأساس الليلي: واضح على الشريط الداكن */
+  font-weight: 700;
+  cursor: pointer;
+}
+[data-theme="dark"] .undo-btn { color: #2F7D6D; }   /* الشريط فاتح في الوضع الليلي */
+.undo-btn:active { background: rgb(127 127 127 / 0.2); }
+.undo-bar { height: 4px; background: rgb(127 127 127 / 0.3); }
+.undo-bar span { display: block; height: 100%; background: var(--warn); transform-origin: right; }
+.undo-bar span.run { animation: undo-shrink var(--undo-ms, 5000ms) linear forwards; }
+@keyframes undo-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
 /* ===== رسالة التأكيد ===== */
 .confirm { z-index: 60; }
 .confirm-box {

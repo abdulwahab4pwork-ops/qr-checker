@@ -285,6 +285,16 @@
     </div>
   </div>
 
+  <!-- ========== شريط التراجع عن الحذف (5 ثوانٍ) ========== -->
+  <div class="undo-toast" id="undo-toast" role="status" aria-live="polite" hidden>
+    <div class="undo-row">
+      <span class="undo-count" id="undo-count" aria-hidden="true">5</span>
+      <span class="undo-text" id="undo-text"></span>
+      <button type="button" class="undo-btn" id="undo-btn">تراجع</button>
+    </div>
+    <div class="undo-bar" aria-hidden="true"><span id="undo-bar"></span></div>
+  </div>
+
   <!-- ========== رسالة تأكيد (بدل confirm حتى تكون الأزرار بالعربي على كل الهواتف) ========== -->
   <div class="popup confirm" id="confirm" hidden>
     <div class="popup-backdrop" data-confirm="no"></div>

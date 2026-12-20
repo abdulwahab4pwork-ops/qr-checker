@@ -405,6 +405,11 @@ async function deleteFile() {
     : '';
   if (!confirm(`حذف الملف "${name}" من التطبيق؟${progress}`)) return;
 
+  // نسخة للتراجع: الجلسة مع الملف، والملف المختار وأعمدته (إن لم يُبدأ مسحه بعد)
+  const where = ctx;
+  const full = saved ? await loadSession(ctx.key).catch(() => null) : null;
+  const pick = picked && { ...picked, cols: { nameCol: Number(nameSel.value), qrCol: Number(qrSel.value) } };
+
   try {
     if (saved) await clearSession(ctx.key);
     if (saved) refreshDeptFile(ctx.dept);
@@ -417,7 +422,14 @@ async function deleteFile() {
     files = {};
   }
   openHome();
-  showMessage('تم حذف الملف');
+  showUndo(`تم حذف الملف "${name}"`, async () => {
+    if (full) await startSession(where.key, full);
+    refreshDeptFile(where.dept);
+    // نعيد رسم الشاشة فقط إذا كان المستخدم ما زال في نفس الغرفة/الملف
+    if (current !== 'home' || ctx.key !== where.key) return;
+    openHome();
+    if (pick && !full?.imported) showPicked(pick.fileName, pick.buffer, pick.table, pick.cols);
+  });
 }
 
 function homeBack() {
@@ -471,6 +483,52 @@ function emptyItem(text) {
   li.textContent = text;
   return li;
 }
+
+/* ===== التراجع عن الحذف: شريط أسفل الشاشة لمدة 5 ثوانٍ =====
+   الحذف يتم فوراً، ونحتفظ بنسخة مما حُذف في الذاكرة؛ زر التراجع يعيدها. */
+const UNDO_MS = 5000;
+const undoToast = $('#undo-toast');
+let undoAction = null;
+let undoTimer = null;
+let undoTick = null;
+
+function hideUndo() {
+  clearTimeout(undoTimer);
+  clearInterval(undoTick);
+  undoAction = null;
+  undoToast.hidden = true;
+}
+
+function showUndo(text, restore) {
+  hideUndo();
+  undoAction = restore;
+  $('#undo-text').textContent = text;
+  const end = Date.now() + UNDO_MS;
+  const count = $('#undo-count');
+  count.textContent = Math.ceil(UNDO_MS / 1000);
+  undoTick = setInterval(() => {
+    count.textContent = Math.max(1, Math.ceil((end - Date.now()) / 1000));
+  }, 200);
+  const bar = $('#undo-bar');
+  bar.classList.remove('run');
+  undoToast.style.setProperty('--undo-ms', UNDO_MS + 'ms');
+  undoToast.hidden = false;
+  void bar.offsetWidth;            // إعادة تشغيل الحركة
+  bar.classList.add('run');
+  undoTimer = setTimeout(hideUndo, UNDO_MS);
+}
+
+$('#undo-btn').addEventListener('click', async () => {
+  const restore = undoAction;
+  hideUndo();
+  if (!restore) return;
+  try {
+    await restore();
+  } catch (err) {
+    console.error('التراجع:', err);
+    alert('تعذّر التراجع عن الحذف');
+  }
+});
 
 /* ===== البحث في الدوائر والغرف: إخفاء العناصر التي لا يطابق اسمها نص البحث ===== */
 function filterFolders(ul, input) {
@@ -529,11 +587,22 @@ function renderDepts() {
     async () => {
       const extra = d.rooms.length ? ` وكل غرفها (${d.rooms.length}) مع ملفاتها وتقدّم المسح` : '';
       if (!confirm(`حذف دائرة "${d.name}"${extra}؟`)) return;
-      await clearSession(...d.rooms.map((r) => r.id)).catch((err) => console.error(err));
+      // نسخة للتراجع: الدائرة ومكانها وجلسات غرفها مع ملفاتها
+      const at = tree.depts.indexOf(d);
+      const sessions = await Promise.all(d.rooms.map((r) => loadSession(r.id).catch(() => null)));
+      if (d.rooms.length) await clearSession(...d.rooms.map((r) => r.id)).catch((err) => console.error(err));
       await removeDeptFile(d.id);
       tree.depts = tree.depts.filter((x) => x !== d);
       await persistTree();
       renderDepts();
+      showUndo(`تم حذف دائرة "${d.name}"`, async () => {
+        if (tree.depts.some((x) => x.id === d.id)) return;
+        tree.depts.splice(Math.min(at, tree.depts.length), 0, d);
+        await persistTree();
+        for (const [i, r] of d.rooms.entries()) if (sessions[i]) await startSession(r.id, sessions[i]);
+        refreshDeptFile(d);
+        if (current === 'depts') renderDepts();
+      });
     },
   )));
   filterFolders(ul, deptSearch);
@@ -567,11 +636,23 @@ function renderRooms() {
     },
     async () => {
       if (!confirm(`حذف غرفة "${r.name}" مع ملفها وتقدّم المسح؟`)) return;
+      // نسخة للتراجع: الغرفة ومكانها وجلستها مع ملفها
+      const at = dept.rooms.indexOf(r);
+      const saved = await loadSession(r.id).catch(() => null);
       await clearSession(r.id).catch((err) => console.error(err));
       dept.rooms = dept.rooms.filter((x) => x !== r);
       await persistTree();
       refreshDeptFile(dept);
       renderRooms();
+      showUndo(`تم حذف غرفة "${r.name}"`, async () => {
+        const d = tree.depts.find((x) => x.id === dept.id);   // الدائرة من الشجرة الحالية
+        if (!d || d.rooms.some((x) => x.id === r.id)) return;
+        d.rooms.splice(Math.min(at, d.rooms.length), 0, r);
+        await persistTree();
+        if (saved) await startSession(r.id, saved);
+        refreshDeptFile(d);
+        if (current === 'rooms' && ctx.dept === d) renderRooms();
+      });
     },
   ));
   ul.replaceChildren(...items);
