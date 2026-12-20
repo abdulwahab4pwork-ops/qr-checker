@@ -174,6 +174,7 @@ qrSel.addEventListener('change', updateHint);
 
 // تجهيز الحالة في الذاكرة ثم الانتقال للمسح
 function enterScan(session, table) {
+  setFree(false);
   state.key = ctx.key;   // مفتاح الحفظ (الغرفة الحالية)
   state.session = session;
   state.table = table;
@@ -729,6 +730,7 @@ function updateCounters() {
 
 // هل طوبقت كل ايتمات الملف؟
 function isComplete() {
+  if (freeMode || !state.session) return false;
   const { session, table } = state;
   const total = countCoded(table, session.qrCol);
   return total > 0 && session.matchedRows.length >= total;
@@ -747,6 +749,7 @@ const CARD = {
   bad:  { icon: '✕', label: 'غير مطابق' },
   other: { icon: '✕', label: 'غير مطابق · في غرفة أخرى' },
   info: { icon: '↶', label: 'تم التراجع' },
+  free: { icon: '✓', label: 'تمت القراءة' },
   done: { icon: '✓', label: 'اكتمل المسح' },
 };
 
@@ -755,14 +758,14 @@ function setCard(status, detail = '', label = CARD[status].label, code = '') {
   if (status === 'idle' && isComplete()) return setCard('done', 'كل الايتمات مطابقة');
   clearTimeout(cardTimer);
   card.classList.remove('fade');
-  card.dataset.status = status;
   $('.result-icon', card).textContent = CARD[status].icon;
   $('.result-label', card).textContent = label;
   $('.result-name', card).textContent = status === 'idle' ? 'المسح يعمل تلقائياً' : detail;
+  card.dataset.status = status === 'free' ? 'ok' : status;   // المسح الحر بلون المطابق
   $('.result-code', card).textContent = code;   // رمز الـ QR الممسوح تحت اسم الايتم
   $('.result-code', card).hidden = !code;
 
-  if (status !== 'idle' && status !== 'done') {
+  if (status !== 'idle' && status !== 'done' && status !== 'free') {
     cardTimer = setTimeout(() => {
       card.classList.add('fade');
       cardTimer = setTimeout(() => setCard('idle'), FADE_MS);
@@ -795,6 +798,7 @@ function persist() {
 
 // عند قراءة رمز من الكاميرا
 function onCode(text) {
+  if (freeMode) return onFreeCode(text);
   const res = applyScan(state, text);
   if (!res) return;
   if (res.changed) { updateCounters(); markScanList(); refreshPopup(); }
@@ -912,6 +916,60 @@ function undo() {
   refreshPopup();
   setCard('info', last.type === 'match' ? itemName(last.row) : last.code);
   if (wasComplete && !isComplete()) openCamera();
+}
+
+/* ===== المسح الحر: نفس الكاميرا والمسح، بدون ملف؛ يعرض محتوى الرمز فقط ===== */
+let freeMode = false;
+let freeText = '';                 // آخر رمز مقروء (للنسخ)
+const copyBtn = $('#btn-copy');
+
+function setFree(on) {
+  freeMode = on;
+  $('#screen-scan').classList.toggle('free', on);
+}
+
+function enterFree() {
+  ctx = { key: '', dept: null, room: null };
+  setFree(true);
+  freeText = '';
+  copyBtn.disabled = true;
+  copyBtn.textContent = 'نسخ الرمز';
+  $('#screen-scan').classList.remove('list-open');
+  setCard('idle');
+  show('scan');
+  openCamera();
+}
+
+function onFreeCode(text) {
+  freeText = text;
+  setCard('free', '', undefined, text);
+  copyBtn.disabled = false;
+  copyBtn.textContent = 'نسخ الرمز';
+  showVerdict('ok');
+  feedback('ok');
+}
+
+// نسخ الرمز: clipboard إن توفرت، وإلا الطريقة القديمة (لبعض متصفحات أندرويد القديمة)
+async function copyCode() {
+  if (!freeText) return;
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(freeText);
+    ok = true;
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = freeText;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);   // iOS
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+  }
+  copyBtn.textContent = ok ? 'تم النسخ ✓' : 'تعذّر النسخ';
+  const copied = freeText;
+  setTimeout(() => { if (freeText === copied) copyBtn.textContent = 'نسخ الرمز'; }, 1500);
 }
 
 /* ===== قائمة مواد الغرفة في شاشة المسح (ت + الرمز + الاسم) ===== */
@@ -1470,6 +1528,9 @@ const actions = {
   'home-back': homeBack,
   'mode-single': () => { ctx = { key: '', dept: null, room: null }; openHome(); },
   'mode-depts': openDepts,
+  'mode-free': enterFree,
+  'free-back': () => show('mode'),
+  'copy-code': copyCode,
   'go-mode': () => show('mode'),
   'go-depts': openDepts,
 };
@@ -1499,7 +1560,7 @@ function goBack() {
     depts: () => show('mode'),
     rooms: openDepts,
     home: homeBack,
-    scan: () => openHome(),       // الجلسة محفوظة تلقائياً، ويظهر زر المتابعة
+    scan: () => (freeMode ? show('mode') : openHome()),   // الجلسة محفوظة تلقائياً، ويظهر زر المتابعة
     results: () => openHome(),
     match: () => show('results'),
   };

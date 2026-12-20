@@ -61,6 +61,13 @@
           <span>كل دائرة فيها غرف، ولكل غرفة ملف Excel خاص بها</span>
         </span>
       </button>
+      <button class="choice" data-action="mode-free">
+        <span class="choice-icon" aria-hidden="true">📷</span>
+        <span class="choice-text">
+          <strong>المسح الحر</strong>
+          <span>قراءة أي رمز QR وعرض محتواه، بدون ملف</span>
+        </span>
+      </button>
     </main>
   </section>
 
@@ -179,14 +186,23 @@
 
   <!-- ========== شاشة المسح ========== -->
   <section class="screen" id="screen-scan" data-screen="scan" hidden>
-    <header class="counters">
+    <!-- شريط العنوان يظهر فقط في المسح الحر (بدلاً من العدادات) -->
+    <header class="topbar free-only">
+      <button class="icon-btn" data-action="free-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <h1 class="title">المسح الحر</h1>
+      <button class="icon-btn" data-action="toggle-theme" aria-label="تبديل الوضع الليلي/النهاري">
+        <span class="theme-icon" aria-hidden="true">☾</span>
+      </button>
+    </header>
+
+    <header class="counters file-only">
       <!-- العدادات أزرار: كل واحد يفتح قائمة منبثقة بالمواد -->
       <button type="button" class="counter counter-ok" data-action="popup-matched" aria-haspopup="dialog">مطابق <b id="count-matched">0</b>/<b id="count-total">0</b></button>
       <button type="button" class="counter counter-bad" data-action="popup-unreg" aria-haspopup="dialog">غير مطابق <b id="count-unreg">0</b></button>
     </header>
 
     <!-- شريط آخر رمز مقروء: يبقى ثابتاً حتى قراءة الرمز التالي -->
-    <div class="last-scan" id="last-scan" data-status="none" aria-live="polite">
+    <div class="last-scan file-only" id="last-scan" data-status="none" aria-live="polite">
       <span class="last-scan-dot" aria-hidden="true"></span>
       <span class="last-scan-label">آخر رمز:</span>
       <span class="last-scan-body">
@@ -240,15 +256,20 @@
     </div>
 
     <!-- قائمة مواد الملف الحالي (ت + الرمز + الاسم)، تظهر وتختفي بالزر -->
-    <button class="btn btn-ghost list-toggle" id="btn-scan-list" data-action="toggle-scan-list"
+    <button class="btn btn-ghost list-toggle file-only" id="btn-scan-list" data-action="toggle-scan-list"
             aria-expanded="false" aria-controls="scan-list">
       <span aria-hidden="true">📋</span> <span id="scan-list-label">عرض قائمة المواد</span>
     </button>
-    <div class="sheet scan-list" id="scan-list" hidden></div>
+    <div class="sheet scan-list file-only" id="scan-list" hidden></div>
 
-    <footer class="actions actions-row">
+    <footer class="actions actions-row file-only">
       <button class="btn btn-secondary" data-action="undo">تراجع</button>
       <button class="btn btn-primary" data-action="finish">إنهاء</button>
+    </footer>
+
+    <!-- المسح الحر: نسخ آخر رمز مقروء -->
+    <footer class="actions free-only">
+      <button class="btn btn-primary" id="btn-copy" data-action="copy-code" disabled>نسخ الرمز</button>
     </footer>
   </section>
 

@@ -661,6 +661,11 @@ body.popup-open { overflow: hidden; }
 .confirm-box .btn { flex: 1; }
 .btn-warn { background: var(--warn); border-color: var(--warn); color: var(--on-primary); }
 
+/* ===== المسح الحر: نفس شاشة المسح بدون عناصر الملف ===== */
+#screen-scan:not(.free) .free-only,
+#screen-scan.free .file-only { display: none !important; }
+#screen-scan.free .result-code { font-size: 18px; text-align: start; max-height: 6em; overflow-y: auto; }
+
 /* ===== شاشة المسح عند تدوير الهاتف أفقياً: الكاميرا في جهة والعدادات والنتيجة والأزرار في الجهة الأخرى ===== */
 @media (orientation: landscape) and (max-height: 600px) {
   #screen-scan {
@@ -679,6 +684,7 @@ body.popup-open { overflow: hidden; }
   #screen-scan .list-toggle { grid-column: 2; grid-row: 4; }
   #screen-scan .scan-list { grid-column: 2; grid-row: 5; max-height: 45vh; max-height: 45dvh; }
   #screen-scan .actions  { grid-column: 2; grid-row: 6; }
+  #screen-scan .topbar   { grid-column: 2; grid-row: 1; }
   /* القائمة المفتوحة تأخذ مكان بطاقة النتيجة الكبيرة في الوضع الأفقي */
   #screen-scan.list-open .result { min-height: 0; }
   #screen-scan.list-open .camera { min-height: 0; }
