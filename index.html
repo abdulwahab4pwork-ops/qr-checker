@@ -230,6 +230,13 @@
       </div>
     </div>
 
+    <!-- قائمة مواد الملف الحالي (ت + الرمز + الاسم)، تظهر وتختفي بالزر -->
+    <button class="btn btn-ghost list-toggle" id="btn-scan-list" data-action="toggle-scan-list"
+            aria-expanded="false" aria-controls="scan-list">
+      <span aria-hidden="true">📋</span> <span id="scan-list-label">عرض قائمة المواد</span>
+    </button>
+    <div class="sheet scan-list" id="scan-list" hidden></div>
+
     <footer class="actions actions-row">
       <button class="btn btn-secondary" data-action="undo">تراجع</button>
       <button class="btn btn-primary" data-action="finish">إنهاء</button>

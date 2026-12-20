@@ -180,6 +180,7 @@ function enterScan(session, table) {
   updateCounters();
   showLastScan(session.lastScan);
   setCard('idle');
+  renderScanList();
   show('scan');
   openCamera();
 }
@@ -707,7 +708,7 @@ function persist() {
 function onCode(text) {
   const res = applyScan(state, text);
   if (!res) return;
-  if (res.changed) updateCounters();
+  if (res.changed) { updateCounters(); markScanList(); }
 
   if (res.status === 'ok' || res.status === 'warn') {
     setCard(res.status, itemName(res.row), undefined, res.code);
@@ -818,8 +819,62 @@ function undo() {
   }
   persist();
   updateCounters();
+  markScanList();
   setCard('info', last.type === 'match' ? itemName(last.row) : last.code);
   if (wasComplete && !isComplete()) openCamera();
+}
+
+/* ===== قائمة مواد الغرفة في شاشة المسح (ت + الرمز + الاسم) ===== */
+const scanList = $('#scan-list');
+const scanListBtn = $('#btn-scan-list');
+let scanListOpen = false;          // يبقى الاختيار بين الغرف والجلسات
+let scanListRows = [];             // [{ row, tr }] لتحديث لون المطابق بدون إعادة رسم
+
+// يرسم الجدول من ملف الغرفة الحالية (مرة عند دخول المسح)
+function renderScanList() {
+  const { session, table } = state;
+  const el = (tag, text, cls) => {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  };
+  const items = table.rows.filter((r) => r.cells[session.qrCol]);
+  scanListRows = [];
+  if (!items.length) {
+    scanList.replaceChildren(el('p', 'لا توجد مواد في الملف', 'list-more'));
+  } else {
+    const tbl = el('table');
+    const head = el('tr');
+    head.append(el('th', 'ت', 'seq'), el('th', 'الرمز'), el('th', 'الاسم'));
+    tbl.append(el('thead'));
+    tbl.tHead.append(head);
+    const body = el('tbody');
+    items.forEach((r, i) => {
+      const tr = el('tr');
+      tr.append(el('td', i + 1, 'seq'), el('td', r.cells[session.qrCol]), el('td', r.cells[session.nameCol] || ''));
+      body.append(tr);
+      scanListRows.push({ row: r.row, tr });
+    });
+    tbl.append(body);
+    scanList.replaceChildren(tbl);
+  }
+  markScanList();
+  showScanList(scanListOpen);
+}
+
+// تلوين المواد المطابقة بالأخضر (بعد كل مسح أو تراجع)
+function markScanList() {
+  const matched = new Set(state.session.matchedRows);
+  scanListRows.forEach(({ row, tr }) => tr.classList.toggle('row-ok', matched.has(row)));
+}
+
+function showScanList(open) {
+  scanListOpen = open;
+  scanList.hidden = !open;
+  $('#screen-scan').classList.toggle('list-open', open);
+  scanListBtn.setAttribute('aria-expanded', String(open));
+  $('#scan-list-label').textContent = open ? 'إخفاء قائمة المواد' : 'عرض قائمة المواد';
 }
 
 /* ===== الفلاش ===== */
@@ -1238,6 +1293,7 @@ const actions = {
   'delete-file': deleteFile,
   finish: openResults,
   undo,
+  'toggle-scan-list': () => showScanList(!scanListOpen),
   'retry-camera': openCamera,
   'toggle-torch': toggleTorch,
   'save-marked': () => saveFile('marked', $('#btn-save-marked')),

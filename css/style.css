@@ -577,12 +577,30 @@ button, select, input { font: inherit; color: inherit; }
 }
 .add-form .btn { width: auto; flex: none; }
 
+/* ===== قائمة مواد الغرفة في شاشة المسح ===== */
+.list-toggle { min-height: 44px; padding-block: 6px; font-size: 15px; }
+.scan-list {
+  flex: 0 0 auto;
+  max-height: 38vh;
+  max-height: 38dvh;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overscroll-behavior: contain;          /* التمرير داخل القائمة لا يحرّك الصفحة */
+  -webkit-overflow-scrolling: touch;
+}
+.scan-list td { white-space: normal; overflow-wrap: anywhere; }
+.scan-list td.seq { white-space: nowrap; }
+/* عند فتح القائمة: الشاشة بارتفاع الهاتف بالضبط والكاميرا تصغر لتتسع القائمة */
+#screen-scan.list-open { height: 100vh; height: 100dvh; min-height: 0; }
+#screen-scan.list-open .camera { flex: 1 1 0; min-height: 140px; }
+
 /* ===== شاشة المسح عند تدوير الهاتف أفقياً: الكاميرا في جهة والعدادات والنتيجة والأزرار في الجهة الأخرى ===== */
 @media (orientation: landscape) and (max-height: 600px) {
   #screen-scan {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr auto;
+    grid-template-rows: auto auto 1fr auto auto auto;
     max-width: none;
     height: 100vh;
     height: 100dvh;
@@ -592,6 +610,11 @@ button, select, input { font: inherit; color: inherit; }
   #screen-scan .counters { grid-column: 2; grid-row: 1; }
   #screen-scan .last-scan { grid-column: 2; grid-row: 2; }
   #screen-scan .result   { grid-column: 2; grid-row: 3; align-self: center; }
-  #screen-scan .actions  { grid-column: 2; grid-row: 4; }
+  #screen-scan .list-toggle { grid-column: 2; grid-row: 4; }
+  #screen-scan .scan-list { grid-column: 2; grid-row: 5; max-height: 45vh; max-height: 45dvh; }
+  #screen-scan .actions  { grid-column: 2; grid-row: 6; }
+  /* القائمة المفتوحة تأخذ مكان بطاقة النتيجة الكبيرة في الوضع الأفقي */
+  #screen-scan.list-open .result { min-height: 0; }
+  #screen-scan.list-open .camera { min-height: 0; }
   #screen-scan .frame    { width: auto; height: 72%; }   /* يبقى المربع داخل الكاميرا المنخفضة */
 }
