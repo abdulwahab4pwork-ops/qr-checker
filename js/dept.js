@@ -21,7 +21,7 @@ async function signature(dept) {
 
 async function build(dept) {
   const wb = new window.ExcelJS.Workbook();
-  const ws = wb.addWorksheet('ايتمات الدائرة', { views: [{ rightToLeft: true }] });
+  const ws = wb.addWorksheet('عناصر الدائرة', { views: [{ rightToLeft: true }] });
   ws.columns = [
     { header: 'معرّف الغرفة', key: 'roomId', width: 14 },
     { header: 'الغرفة', key: 'room', width: 20 },
@@ -78,7 +78,7 @@ export function removeDeptFile(deptId) {
 }
 
 /**
- * فهرس ايتمات باقي غرف الدائرة: الرمز -> [{ room, name }]
+ * فهرس عناصر باقي غرف الدائرة: الرمز -> [{ room, name }]
  * (بدون الغرفة الحالية). يعيد Map فارغة إذا لم يوجد ملف مشترك.
  */
 export async function loadOtherRooms(dept, roomId) {

@@ -252,7 +252,7 @@
         <p id="camera-msg-text"></p>
         <button class="btn btn-secondary" data-action="retry-camera">إعادة المحاولة</button>
       </div>
-      <!-- تظهر عند اكتمال مسح كل الايتمات (الكاميرا متوقفة) -->
+      <!-- تظهر عند اكتمال مسح كل العناصر (الكاميرا متوقفة) -->
       <div class="camera-msg scan-done" id="scan-done" hidden>
         <span class="scan-done-icon" aria-hidden="true">✓</span>
         <p><strong>اكتمل المسح</strong><br><span id="scan-done-text"></span></p>
@@ -288,21 +288,21 @@
     </footer>
   </section>
 
-  <!-- ========== إضافة ايتمات جديدة إلى ملف الغرفة (من زر القلم) ==========
-       الخطوات: الاسم ← مسح الـ QR ← المراجعة ← مكان الإضافة ← (ايتم آخر | حفظ وخروج | إلغاء) -->
+  <!-- ========== إضافة عناصر جديدة إلى ملف الغرفة (من زر القلم) ==========
+       الخطوات: الاسم ← مسح الـ QR ← المراجعة ← مكان الإضافة ← (عنصر آخر | حفظ وخروج | إلغاء) -->
   <section class="screen" id="screen-add" data-screen="add" data-step="name" hidden>
     <header class="topbar">
       <button class="icon-btn" data-action="add-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
       <div class="title-wrap">
-        <h1 class="title">إضافة ايتمات</h1>
+        <h1 class="title">إضافة عناصر</h1>
         <p class="subtitle" id="add-subtitle"></p>
       </div>
       <span class="add-pending" id="add-pending" hidden></span>
     </header>
 
-    <!-- 1) اسم الايتم -->
+    <!-- 1) اسم العنصر -->
     <form class="content add-step" data-step="name" id="add-name-form" novalidate>
-      <label class="add-label" for="add-name">اسم الايتم الجديد</label>
+      <label class="add-label" for="add-name">اسم العنصر الجديد</label>
       <input type="text" class="search-input" id="add-name" autocomplete="off" enterkeyhint="next" maxlength="200">
       <p class="message error" id="add-name-msg" hidden></p>
       <div class="actions add-foot">
@@ -313,7 +313,7 @@
 
     <!-- 2) مسح الـ QR -->
     <div class="content add-step" data-step="scan">
-      <p class="add-label">امسح رمز QR للايتم: <b id="add-scan-name"></b></p>
+      <p class="add-label">امسح رمز QR للعنصر: <b id="add-scan-name"></b></p>
       <div class="camera add-camera">
         <video id="add-video" playsinline muted autoplay></video>
         <div class="frame" aria-hidden="true"></div>
@@ -335,9 +335,9 @@
       </div>
     </div>
 
-    <!-- 3) مراجعة الايتم ثم 4) اختيار مكان الإضافة -->
+    <!-- 3) مراجعة العنصر ثم 4) اختيار مكان الإضافة -->
     <div class="content add-step" data-step="review">
-      <p class="add-label">الايتم الجديد</p>
+      <p class="add-label">العنصر الجديد</p>
       <div class="sheet card add-table">
         <table><thead><tr><th>الرمز</th><th>الاسم</th></tr></thead>
           <tbody><tr><td id="add-review-code"></td><td id="add-review-name"></td></tr></tbody></table>
@@ -349,19 +349,19 @@
         </div>
       </div>
       <div class="add-place">
-        <p class="hint">أين يُضاف الايتم في ملف الاكسل؟</p>
+        <p class="hint">أين يُضاف العنصر في ملف الاكسل؟</p>
         <button class="choice" data-action="add-place-end">
           <span class="choice-icon" aria-hidden="true">⤓</span>
           <span class="choice-text">
             <strong>في نهاية الملف</strong>
-            <span>يُضاف الايتم بعد آخر ايتم في القائمة</span>
+            <span>يُضاف العنصر بعد آخر عنصر في القائمة</span>
           </span>
         </button>
         <button class="choice" data-action="add-place-sorted">
           <span class="choice-icon" aria-hidden="true">أ</span>
           <span class="choice-text">
             <strong>حسب الترتيب الأبجدي</strong>
-            <span>يُدرج الايتم في مكانه حسب اسمه مقارنة بأسماء باقي الايتمات</span>
+            <span>يُدرج العنصر في مكانه حسب اسمه مقارنة بأسماء باقي العناصر</span>
           </span>
         </button>
         <button class="btn btn-ghost" data-action="add-back">رجوع</button>
@@ -371,27 +371,27 @@
     <!-- 5) بعد الإضافة -->
     <div class="content add-step" data-step="done">
       <p class="message success" id="add-done-msg"></p>
-      <p class="add-label">الايتمات الجديدة (لم تُحفظ في الملف بعد)</p>
+      <p class="add-label">العناصر الجديدة (لم تُحفظ في الملف بعد)</p>
       <div class="sheet card add-table">
         <table><thead><tr><th class="seq">ت</th><th>الرمز</th><th>الاسم</th><th>المكان</th></tr></thead>
           <tbody id="add-list"></tbody></table>
       </div>
       <p class="message error" id="add-save-msg" hidden></p>
       <div class="actions add-foot">
-        <button class="btn btn-secondary" data-action="add-another"><span aria-hidden="true">＋</span> إضافة ايتم آخر</button>
+        <button class="btn btn-secondary" data-action="add-another"><span aria-hidden="true">＋</span> إضافة عنصر آخر</button>
         <button class="btn btn-primary" id="btn-add-save" data-action="add-save"><span aria-hidden="true">💾</span> حفظ وخروج</button>
         <button class="btn btn-ghost btn-danger" data-action="add-cancel">إلغاء العملية والخروج</button>
       </div>
     </div>
   </section>
 
-  <!-- ========== حذف ايتمات من ملف الغرفة (من زر القلم) ==========
-       طريقتان للتحديد: كتابة الرمز والاسم (مطابقة مع الملف)، أو النقر على الايتم في قائمة الملف -->
+  <!-- ========== حذف عناصر من ملف الغرفة (من زر القلم) ==========
+       طريقتان للتحديد: كتابة الرمز والاسم (مطابقة مع الملف)، أو النقر على العنصر في قائمة الملف -->
   <section class="screen" id="screen-del" data-screen="del" data-mode="find" hidden>
     <header class="topbar">
       <button class="icon-btn" data-action="del-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
       <div class="title-wrap">
-        <h1 class="title">حذف ايتمات</h1>
+        <h1 class="title">حذف عناصر</h1>
         <p class="subtitle" id="del-subtitle"></p>
       </div>
     </header>
@@ -409,7 +409,7 @@
              autocomplete="off" enterkeyhint="search">
       <button class="btn btn-secondary" type="submit"><span aria-hidden="true">🔍</span> بحث وتحديد</button>
       <p class="message" id="del-find-msg" hidden></p>
-      <p class="add-label" id="del-sel-title" hidden>الايتمات المحددة (انقر لإلغاء التحديد)</p>
+      <p class="add-label" id="del-sel-title" hidden>العناصر المحددة (انقر لإلغاء التحديد)</p>
       <div class="sheet card del-table" id="del-sel-box" hidden>
         <table><thead><tr><th class="seq">ت</th><th>الرمز</th><th>الاسم</th></tr></thead><tbody id="del-sel"></tbody></table>
       </div>
@@ -417,7 +417,7 @@
 
     <!-- 2) قائمة الملف: النقر يحدد/يلغي التحديد -->
     <div class="content del-pane" data-pane="list">
-      <input type="search" class="search-input" id="del-search" placeholder="ابحث بالرمز أو الاسم" aria-label="بحث في الايتمات"
+      <input type="search" class="search-input" id="del-search" placeholder="ابحث بالرمز أو الاسم" aria-label="بحث في العناصر"
              autocomplete="off" enterkeyhint="search">
       <div class="sheet card del-table del-all">
         <table><thead><tr><th class="seq">ت</th><th>الرمز</th><th>الاسم</th></tr></thead><tbody id="del-all"></tbody></table>
@@ -462,10 +462,10 @@
              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream">
       <!-- يظهر فقط إذا كان للغرفة ملف -->
       <button type="button" class="btn btn-secondary" data-menu="add-items" id="menu-add-items" hidden>
-        <span aria-hidden="true">＋</span> إضافة ايتمات جديدة للملف
+        <span aria-hidden="true">＋</span> إضافة عناصر جديدة للملف
       </button>
       <button type="button" class="btn btn-secondary btn-danger" data-menu="del-items" id="menu-del-items" hidden>
-        <span aria-hidden="true">🗑</span> حذف ايتمات من الملف
+        <span aria-hidden="true">🗑</span> حذف عناصر من الملف
       </button>
       <button type="button" class="btn btn-ghost" data-menu="close">إلغاء</button>
     </div>
@@ -487,7 +487,7 @@
     <div class="popup-box confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text">
       <span class="confirm-icon" aria-hidden="true">!</span>
       <p class="confirm-text" id="confirm-text"></p>
-      <!-- قائمة اختيارية بالعناصر المعنية (مثلاً الايتمات المحددة للحذف) -->
+      <!-- قائمة اختيارية بالعناصر المعنية (مثلاً العناصر المحددة للحذف) -->
       <div class="sheet confirm-list" id="confirm-list" hidden>
         <table><thead><tr><th class="seq">ت</th><th>الرمز</th><th>الاسم</th></tr></thead><tbody></tbody></table>
       </div>
@@ -558,7 +558,7 @@
     </footer>
   </section>
 
-  <!-- ========== صفحة المطابقة: كل ايتمات الملف بترتيبها الأصلي مع حالة المسح ========== -->
+  <!-- ========== صفحة المطابقة: كل عناصر الملف بترتيبها الأصلي مع حالة المسح ========== -->
   <section class="screen" id="screen-match" data-screen="match" hidden>
     <header class="topbar">
       <button class="icon-btn" data-action="match-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>

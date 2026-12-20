@@ -110,7 +110,7 @@ export function saveTree(tree) {
 }
 
 /* ===== ملف الدائرة المشترك (مخفي عن الواجهة) =====
-   'dept:<id>' = { sig, buffer } حيث buffer ملف xlsx فيه ايتمات كل غرف الدائرة */
+   'dept:<id>' = { sig, buffer } حيث buffer ملف xlsx فيه عناصر كل غرف الدائرة */
 
 export function loadDeptFile(deptId) {
   return run('readonly', (s) => s.get('dept:' + deptId));

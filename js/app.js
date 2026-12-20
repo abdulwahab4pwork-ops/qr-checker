@@ -63,7 +63,7 @@ function syncHistory() {
 window.addEventListener('popstate', () => {
   if (ignorePop) { ignorePop = false; return; }
   if (current === 'mode') return;
-  if (importing || adding?.saving || deleting?.saving) return syncHistory();   // لا نغادر أثناء إضافة الغرف أو حفظ الايتمات
+  if (importing || adding?.saving || deleting?.saving) return syncHistory();   // لا نغادر أثناء إضافة الغرف أو حفظ العناصر
   if (confirmDone) { closeConfirm(false); return syncHistory(); }   // الرجوع = تراجع
   if (!roomMenu.hidden) { closeRoomMenu(); return syncHistory(); }
   if (popupKind) { closePopup(); return syncHistory(); }   // الرجوع يغلق القائمة المنبثقة أولاً
@@ -211,7 +211,7 @@ function enterScan(session, table) {
   openCamera();
 }
 
-// ايتمات باقي غرف الدائرة (من ملف الدائرة المشترك في الخلفية): الرمز -> [{ room, name }]
+// عناصر باقي غرف الدائرة (من ملف الدائرة المشترك في الخلفية): الرمز -> [{ room, name }]
 function loadOthers() {
   const key = ctx.key;
   state.other = new Map();
@@ -301,7 +301,7 @@ async function restart() {
   try {
     const old = await loadSession(ctx.key);
     if (!old) throw new UserError('لم أجد جلسة محفوظة');
-    // التحذير فقط إذا مُسح ايتم واحد على الأقل
+    // التحذير فقط إذا مُسح عنصر واحد على الأقل
     if ((old.matchedRows.length || old.unregistered.length)
         && !(await askConfirm('سوف تفقد تقدمك في الجلسة السابقة'))) return;
     showMessage('جاري تجهيز الجلسة…');
@@ -792,10 +792,10 @@ async function replaceRoomFile(dept, room, file) {
   }
 }
 
-/* ===== إضافة ايتمات جديدة إلى ملف الغرفة (من زر القلم) =====
+/* ===== إضافة عناصر جديدة إلى ملف الغرفة (من زر القلم) =====
    الاسم ← مسح الـ QR (يُرفض الرمز الموجود سابقاً) ← المراجعة والتأكيد ← مكان الإضافة (النهاية / الأبجدية)
-   ← إضافة ايتم آخر | حفظ وخروج | إلغاء العملية والخروج.
-   الايتمات تبقى في الذاكرة حتى "حفظ وخروج"، فتُكتب كلها في ملف الاكسل مرة واحدة. */
+   ← إضافة عنصر آخر | حفظ وخروج | إلغاء العملية والخروج.
+   العناصر تبقى في الذاكرة حتى "حفظ وخروج"، فتُكتب كلها في ملف الاكسل مرة واحدة. */
 const addScreen = $('#screen-add');
 const addVideo = $('#add-video');
 const addCard = $('#add-result');
@@ -876,7 +876,7 @@ function onAddCode(text) {
   if (inFile || inNew) {
     const name = inFile ? adding.codes.get(code) : inNew.name;
     setAddCard('bad', 'لا يمكن الإضافة: هذا الرمز موجود سابقاً',
-      `${name ? `الاسم: ${name}` : 'بدون اسم'}${inFile ? '' : ' (ضمن الايتمات الجديدة)'}`, code);
+      `${name ? `الاسم: ${name}` : 'بدون اسم'}${inFile ? '' : ' (ضمن العناصر الجديدة)'}`, code);
     feedback('bad');
     return;
   }
@@ -893,7 +893,7 @@ $('#add-name-form').addEventListener('submit', (e) => {
   unlockAudio();   // iOS: تفعيل الصوت بضغطة المستخدم قبل المسح
   const name = addNameInput.value.replace(/\s+/g, ' ').trim();
   if (!name) {
-    $('#add-name-msg').textContent = fix('اكتب اسم الايتم أولاً');
+    $('#add-name-msg').textContent = fix('اكتب اسم العنصر أولاً');
     $('#add-name-msg').hidden = false;
     return;
   }
@@ -940,11 +940,11 @@ function exitAdd() {
   renderRooms();
 }
 
-// إلغاء العملية والخروج بدون حفظ (مع تنبيه إذا كانت هناك ايتمات لم تُحفظ)
+// إلغاء العملية والخروج بدون حفظ (مع تنبيه إذا كانت هناك عناصر لم تُحفظ)
 async function cancelAdd() {
   if (!adding || adding.saving) return;
   const n = adding.pending.length;
-  if (n && !(await askConfirm(`سيتم الخروج بدون حفظ ${n === 1 ? 'الايتم الجديد' : `${n} ايتمات جديدة`} في الملف`))) return;
+  if (n && !(await askConfirm(`سيتم الخروج بدون حفظ ${n === 1 ? 'العنصر الجديد' : `${n} عناصر جديدة`} في الملف`))) return;
   exitAdd();
 }
 
@@ -999,7 +999,7 @@ async function rewriteRoomFile({ dept, room }, change, undoText, done) {
   });
 }
 
-// حفظ وخروج: كتابة الايتمات في ملف الغرفة وتحديث أرقام صفوف التقدّم المحفوظ، مع إمكانية التراجع
+// حفظ وخروج: كتابة العناصر في ملف الغرفة وتحديث أرقام صفوف التقدّم المحفوظ، مع إمكانية التراجع
 async function saveAddItems() {
   if (!adding || adding.saving) return;
   const a = adding;
@@ -1011,13 +1011,13 @@ async function saveAddItems() {
   try {
     const n = a.pending.length;
     await rewriteRoomFile(a, (old) => addItems(old, a.pending),
-      `تم حفظ ${n === 1 ? 'ايتم جديد' : `${n} ايتمات جديدة`} في ملف غرفة "${a.room.name}"`, () => {
+      `تم حفظ ${n === 1 ? 'عنصر جديد' : `${n} عناصر جديدة`} في ملف غرفة "${a.room.name}"`, () => {
         a.saving = false;
         exitAdd();
       });
   } catch (err) {
     console.error(err);
-    $('#add-save-msg').textContent = fix(err instanceof UserError ? err.message : 'تعذّر حفظ الايتمات في الملف');
+    $('#add-save-msg').textContent = fix(err instanceof UserError ? err.message : 'تعذّر حفظ العناصر في الملف');
     $('#add-save-msg').hidden = false;
   } finally {
     a.saving = false;
@@ -1026,9 +1026,9 @@ async function saveAddItems() {
   }
 }
 
-/* ===== حذف ايتمات من ملف الغرفة (من زر القلم) =====
-   التحديد بطريقتين: كتابة الرمز و/أو الاسم (يُحدَّد الايتم المطابق في الملف)، أو النقر على الايتم في قائمة الملف.
-   الحذف بعد رسالة تأكيد فيها قائمة الايتمات المحددة، مع شريط تراجع 5 ثوانٍ. */
+/* ===== حذف عناصر من ملف الغرفة (من زر القلم) =====
+   التحديد بطريقتين: كتابة الرمز و/أو الاسم (يُحدَّد العنصر المطابق في الملف)، أو النقر على العنصر في قائمة الملف.
+   الحذف بعد رسالة تأكيد فيها قائمة العناصر المحددة، مع شريط تراجع 5 ثوانٍ. */
 const delScreen = $('#screen-del');
 const delBtn = $('#btn-del');
 const DEL_LIMIT = 500;            // أقصى عدد صفوف معروضة في القائمة (للسرعة)
@@ -1088,7 +1088,7 @@ function delRow(it, seqText = it.seq) {
   return tr;
 }
 
-// قائمة كل ايتمات الملف (مع البحث)
+// قائمة كل عناصر الملف (مع البحث)
 function renderDelAll() {
   const words = searchKey($('#del-search').value).split(' ').filter(Boolean);
   const list = words.length ? deleting.items.filter((it) => words.every((w) => it.key.includes(w))) : deleting.items;
@@ -1097,10 +1097,10 @@ function renderDelAll() {
   list.slice(0, DEL_LIMIT).forEach((it) => tbody.append(delRow(it)));
   const more = $('#del-more');
   more.hidden = list.length <= DEL_LIMIT && list.length > 0;
-  more.textContent = fix(list.length ? `و ${list.length - DEL_LIMIT} ايتم آخر، استخدم البحث` : 'لا توجد نتائج');
+  more.textContent = fix(list.length ? `و ${list.length - DEL_LIMIT} عنصر آخر، استخدم البحث` : 'لا توجد نتائج');
 }
 
-// الايتمات المحددة + نص زر الحذف
+// العناصر المحددة + نص زر الحذف
 function renderDelSel() {
   const sel = [...deleting.sel].map((r) => deleting.byRow.get(r)).sort((a, b) => a.seq - b.seq);
   const tbody = $('#del-sel');
@@ -1140,7 +1140,7 @@ function delFindMessage(text, kind) {
   m.classList.toggle('success', kind === 'success');
 }
 
-// كتابة الرمز و/أو الاسم: إذا وُجد الايتم في الملف يُحدَّد
+// كتابة الرمز و/أو الاسم: إذا وُجد العنصر في الملف يُحدَّد
 $('#del-find-form').addEventListener('submit', (e) => {
   e.preventDefault();
   if (!deleting || deleting.saving) return;
@@ -1161,15 +1161,15 @@ $('#del-find-form').addEventListener('submit', (e) => {
     if (byName.length) {
       return delFindMessage(`الاسم موجود لكن برمز: ${byName.map((it) => it.code || 'بدون رمز').join('، ')}`, 'error');
     }
-    return delFindMessage('لم أجد ايتم مطابق في ملف الغرفة', 'error');
+    return delFindMessage('لم أجد عنصراً مطابقاً في ملف الغرفة', 'error');
   }
   const fresh = found.filter((it) => !deleting.sel.has(it.row));
-  if (!fresh.length) return delFindMessage('الايتم محدد مسبقاً', 'error');
+  if (!fresh.length) return delFindMessage('العنصر محدد مسبقاً', 'error');
   fresh.forEach((it) => deleting.sel.add(it.row));
   renderDelSel();
   delFindMessage(fresh.length === 1
     ? `تم تحديد: ${fresh[0].name || 'بدون اسم'} (${fresh[0].code || 'بدون رمز'})`
-    : `تم تحديد ${fresh.length} ايتمات مطابقة`, 'success');
+    : `تم تحديد ${fresh.length} عناصر مطابقة`, 'success');
   $('#del-code').value = $('#del-name').value = '';
   document.activeElement?.blur?.();
 });
@@ -1182,19 +1182,19 @@ function exitDel() {
 
 async function delBack() {
   if (!deleting || deleting.saving) return;
-  if (deleting.sel.size && !(await askConfirm('سيتم الخروج بدون حذف الايتمات المحددة'))) return;
+  if (deleting.sel.size && !(await askConfirm('سيتم الخروج بدون حذف العناصر المحددة'))) return;
   exitDel();
 }
 
-// تأكيد الحذف مع قائمة الايتمات المحددة، ثم الحذف من الملف
+// تأكيد الحذف مع قائمة العناصر المحددة، ثم الحذف من الملف
 async function confirmDel() {
   if (!deleting || deleting.saving || !deleting.sel.size) return;
   const d = deleting;
   const sel = [...d.sel].map((r) => d.byRow.get(r)).sort((a, b) => a.seq - b.seq);
   const n = sel.length;
   const scanned = sel.filter((it) => d.matched.has(it.row)).length;
-  const text = `هل تريد حذف ${n === 1 ? 'هذا الايتم' : `هذه الايتمات (${n})`} من ملف غرفة "${d.room.name}"؟`
-    + (scanned ? ` ${scanned === 1 ? 'ايتم واحد منها ممسوح' : `${scanned} منها ممسوحة`} وسيُحذف من التقدّم أيضاً.` : '');
+  const text = `هل تريد حذف ${n === 1 ? 'هذا العنصر' : `هذه العناصر (${n})`} من ملف غرفة "${d.room.name}"؟`
+    + (scanned ? ` ${scanned === 1 ? 'عنصر واحد منها ممسوح' : `${scanned} منها ممسوحة`} وسيُحذف من التقدّم أيضاً.` : '');
   if (!(await askConfirm(text, sel)) || deleting !== d) return;
 
   d.saving = true;
@@ -1202,7 +1202,7 @@ async function confirmDel() {
   $('#btn-del-text').textContent = fix('جاري الحذف…');
   try {
     await rewriteRoomFile(d, (old) => deleteItems(old, sel.map((it) => it.row)),
-      `تم حذف ${n === 1 ? 'ايتم' : `${n} ايتمات`} من ملف غرفة "${d.room.name}"`, () => {
+      `تم حذف ${n === 1 ? 'عنصر' : `${n} عناصر`} من ملف غرفة "${d.room.name}"`, () => {
         d.saving = false;
         exitDel();
       });
@@ -1211,7 +1211,7 @@ async function confirmDel() {
     d.saving = false;
     if (deleting === d) {
       renderDelSel();
-      delFindMessage(err instanceof UserError ? err.message : 'تعذّر حذف الايتمات من الملف', 'error');
+      delFindMessage(err instanceof UserError ? err.message : 'تعذّر حذف العناصر من الملف', 'error');
       setDelMode('find');
     }
   }
@@ -1351,7 +1351,7 @@ function updateCounters() {
   $('#count-unreg').textContent = fix(state.session.unregistered.length);
 }
 
-// هل طوبقت كل ايتمات الملف؟
+// هل طوبقت كل عناصر الملف؟
 function isComplete() {
   if (freeMode || !state.session) return false;
   const { session, table } = state;
@@ -1359,7 +1359,7 @@ function isComplete() {
   return total > 0 && session.matchedRows.length >= total;
 }
 
-// اسم الايتم في صف معيّن
+// اسم العنصر في صف معيّن
 function itemName(row) {
   const cells = state.rows.get(row);
   return cells?.[state.session.nameCol] || `صف ${row}`;
@@ -1378,14 +1378,14 @@ const CARD = {
 
 // يعرض حالة في بطاقة النتيجة؛ النتائج تعود للوضع الافتراضي بعد 1.5 ثانية
 function setCard(status, detail = '', label = CARD[status].label, code = '') {
-  if (status === 'idle' && isComplete()) return setCard('done', 'كل الايتمات مطابقة');
+  if (status === 'idle' && isComplete()) return setCard('done', 'كل العناصر مطابقة');
   clearTimeout(cardTimer);
   card.classList.remove('fade');
   $('.result-icon', card).textContent = fix(CARD[status].icon);
   $('.result-label', card).textContent = fix(label);
   $('.result-name', card).textContent = fix(status === 'idle' ? 'المسح يعمل تلقائياً' : detail);
   card.dataset.status = status === 'free' ? 'ok' : status;   // المسح الحر بلون المطابق
-  $('.result-code', card).textContent = fix(code);   // رمز الـ QR الممسوح تحت اسم الايتم
+  $('.result-code', card).textContent = fix(code);   // رمز الـ QR الممسوح تحت اسم العنصر
   $('.result-code', card).hidden = !code;
 
   if (status !== 'idle' && status !== 'done' && status !== 'free') {
@@ -1447,7 +1447,7 @@ function onCode(text) {
   if (isComplete()) stopScanning();
 }
 
-// كل الايتمات مطابقة: نوقف الكاميرا ونعرض رسالة الاكتمال
+// كل العناصر مطابقة: نوقف الكاميرا ونعرض رسالة الاكتمال
 function stopScanning() {
   stopCamera();
   torchBtn.hidden = true;
@@ -1701,7 +1701,7 @@ function openPopup(kind) {
   popup.hidden = false;
   $('#popup-list').scrollTop = 0;
   document.body.classList.add('popup-open');
-  // ايتمات الغرف الأخرى تُحمَّل في الخلفية: نحدّث الأسماء عند جاهزيتها
+  // عناصر الغرف الأخرى تُحمَّل في الخلفية: نحدّث الأسماء عند جاهزيتها
   if (kind === 'unreg') state.otherReady?.then(() => { if (popupKind === 'unreg') renderPopup(); });
 }
 
@@ -1975,7 +1975,7 @@ function fillSheet(table, matchedSet, times) {
   }
 }
 
-/** صفحة المطابقة: كل ايتم له رمز في الملف الأصلي وبنفس ترتيبه، والحالة حسب المسح */
+/** صفحة المطابقة: كل عنصر له رمز في الملف الأصلي وبنفس ترتيبه، والحالة حسب المسح */
 function openMatch() {
   const { session, table } = state;
   const matchedSet = new Set(session.matchedRows);
