@@ -182,6 +182,8 @@ button, select, input { font: inherit; color: inherit; }
   font-size: 15px;
 }
 .counter b { font-size: 18px; }
+button.counter { cursor: pointer; line-height: inherit; touch-action: manipulation; }
+button.counter:active { opacity: 0.7; }
 .counter-ok  { border-color: var(--ok); }
 .counter-bad { border-color: var(--bad); }
 
@@ -594,6 +596,46 @@ button, select, input { font: inherit; color: inherit; }
 /* عند فتح القائمة: الشاشة بارتفاع الهاتف بالضبط والكاميرا تصغر لتتسع القائمة */
 #screen-scan.list-open { height: 100vh; height: 100dvh; min-height: 0; }
 #screen-scan.list-open .camera { flex: 1 1 0; min-height: 140px; }
+
+/* ===== القائمة المنبثقة (المطابق / غير المطابق) ===== */
+.popup {
+  position: fixed; inset: 0;
+  z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+  padding:
+    calc(env(safe-area-inset-top) + var(--gap))
+    calc(env(safe-area-inset-right) + var(--gap))
+    calc(env(safe-area-inset-bottom) + var(--gap))
+    calc(env(safe-area-inset-left) + var(--gap));
+}
+.popup-backdrop { position: absolute; inset: 0; background: rgb(0 0 0 / 0.55); }
+.popup-box {
+  position: relative;
+  display: flex; flex-direction: column;
+  width: 100%; max-width: 560px;
+  max-height: 100%;
+  background: var(--bg);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.popup[data-kind="matched"] .popup-box { border-color: var(--ok); }
+.popup[data-kind="unreg"]   .popup-box { border-color: var(--bad); }
+.popup-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; padding-inline-start: var(--gap); }
+.popup-title { margin: 0; font-size: 18px; }
+.popup[data-kind="matched"] .popup-title { color: var(--ok); }
+.popup[data-kind="unreg"]   .popup-title { color: var(--bad); }
+.popup-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.popup-list td { white-space: normal; overflow-wrap: anywhere; }
+.popup-list td.seq { white-space: nowrap; }
+body.popup-open { overflow: hidden; }
 
 /* ===== شاشة المسح عند تدوير الهاتف أفقياً: الكاميرا في جهة والعدادات والنتيجة والأزرار في الجهة الأخرى ===== */
 @media (orientation: landscape) and (max-height: 600px) {

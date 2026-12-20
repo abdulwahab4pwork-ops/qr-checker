@@ -17,6 +17,7 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 let current = 'mode';
 
 function show(name) {
+  closePopup();
   // مغادرة شاشة المسح تعني إيقاف الكاميرا
   if (current === 'scan' && name !== 'scan') { stopCamera(); torchWanted = false; }
 
@@ -47,6 +48,7 @@ window.addEventListener('popstate', () => {
   if (ignorePop) { ignorePop = false; return; }
   if (current === 'mode') return;
   if (importing) return syncHistory();   // لا نغادر أثناء إضافة الغرف من الفولدر
+  if (popupKind) { closePopup(); return syncHistory(); }   // الرجوع يغلق القائمة المنبثقة أولاً
   goBack();
 });
 
@@ -708,7 +710,7 @@ function persist() {
 function onCode(text) {
   const res = applyScan(state, text);
   if (!res) return;
-  if (res.changed) { updateCounters(); markScanList(); }
+  if (res.changed) { updateCounters(); markScanList(); refreshPopup(); }
 
   if (res.status === 'ok' || res.status === 'warn') {
     setCard(res.status, itemName(res.row), undefined, res.code);
@@ -820,6 +822,7 @@ function undo() {
   persist();
   updateCounters();
   markScanList();
+  refreshPopup();
   setCard('info', last.type === 'match' ? itemName(last.row) : last.code);
   if (wasComplete && !isComplete()) openCamera();
 }
@@ -875,6 +878,75 @@ function showScanList(open) {
   $('#screen-scan').classList.toggle('list-open', open);
   scanListBtn.setAttribute('aria-expanded', String(open));
   $('#scan-list-label').textContent = open ? 'إخفاء قائمة المواد' : 'عرض قائمة المواد';
+}
+
+/* ===== قائمة منبثقة من عدادات شاشة المسح: المطابق / غير المطابق (ت + الرمز + الاسم) ===== */
+const popup = $('#popup');
+let popupKind = '';                // '' مغلقة | 'matched' | 'unreg'
+
+// الصفوف حسب ترتيب المسح: [رمز، اسم]
+function popupRows(kind) {
+  const { session } = state;
+  if (kind === 'matched') {
+    return session.matchedRows.map((row) => [state.rows.get(row)?.[session.qrCol] || '', itemName(row)]);
+  }
+  // غير المطابق: الاسم من غرفة أخرى في نفس الدائرة إن وُجد
+  return session.unregistered.map((u) => {
+    const other = state.other?.get(u.code) || [];
+    return [u.code, other.find((x) => x.name)?.name || ''];
+  });
+}
+
+function renderPopup() {
+  const el = (tag, text, cls) => {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  };
+  const rows = popupRows(popupKind);
+  $('#popup-title').textContent = `${popupKind === 'matched' ? 'المطابق' : 'غير المطابق'} (${rows.length})`;
+  const box = $('#popup-list');
+  if (!rows.length) {
+    box.replaceChildren(el('p', 'لا توجد عناصر', 'list-more'));
+    return;
+  }
+  const tbl = el('table');
+  const head = el('tr');
+  head.append(el('th', 'ت', 'seq'), el('th', 'الرمز'), el('th', 'الاسم'));
+  tbl.append(el('thead'));
+  tbl.tHead.append(head);
+  const body = el('tbody');
+  rows.forEach(([code, name], i) => {
+    const tr = el('tr');
+    tr.append(el('td', i + 1, 'seq'), el('td', code), el('td', name || '—'));
+    body.append(tr);
+  });
+  tbl.append(body);
+  box.replaceChildren(tbl);
+}
+
+function openPopup(kind) {
+  popupKind = kind;
+  popup.dataset.kind = kind;
+  renderPopup();
+  popup.hidden = false;
+  $('#popup-list').scrollTop = 0;
+  document.body.classList.add('popup-open');
+  // ايتمات الغرف الأخرى تُحمَّل في الخلفية: نحدّث الأسماء عند جاهزيتها
+  if (kind === 'unreg') state.otherReady?.then(() => { if (popupKind === 'unreg') renderPopup(); });
+}
+
+function closePopup() {
+  if (!popupKind) return;
+  popupKind = '';
+  popup.hidden = true;
+  document.body.classList.remove('popup-open');
+}
+
+// تحديث القائمة المفتوحة بعد مسح أو تراجع
+function refreshPopup() {
+  if (popupKind) renderPopup();
 }
 
 /* ===== الفلاش ===== */
@@ -1294,6 +1366,9 @@ const actions = {
   finish: openResults,
   undo,
   'toggle-scan-list': () => showScanList(!scanListOpen),
+  'popup-matched': () => openPopup('matched'),
+  'popup-unreg': () => openPopup('unreg'),
+  'popup-close': closePopup,
   'retry-camera': openCamera,
   'toggle-torch': toggleTorch,
   'save-marked': () => saveFile('marked', $('#btn-save-marked')),

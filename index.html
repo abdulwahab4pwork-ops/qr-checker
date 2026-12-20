@@ -172,8 +172,9 @@
   <!-- ========== شاشة المسح ========== -->
   <section class="screen" id="screen-scan" data-screen="scan" hidden>
     <header class="counters">
-      <span class="counter counter-ok">مطابق <b id="count-matched">0</b>/<b id="count-total">0</b></span>
-      <span class="counter counter-bad">غير مطابق <b id="count-unreg">0</b></span>
+      <!-- العدادات أزرار: كل واحد يفتح قائمة منبثقة بالمواد -->
+      <button type="button" class="counter counter-ok" data-action="popup-matched" aria-haspopup="dialog">مطابق <b id="count-matched">0</b>/<b id="count-total">0</b></button>
+      <button type="button" class="counter counter-bad" data-action="popup-unreg" aria-haspopup="dialog">غير مطابق <b id="count-unreg">0</b></button>
     </header>
 
     <!-- شريط آخر رمز مقروء: يبقى ثابتاً حتى قراءة الرمز التالي -->
@@ -242,6 +243,18 @@
       <button class="btn btn-primary" data-action="finish">إنهاء</button>
     </footer>
   </section>
+
+  <!-- ========== قائمة منبثقة (المطابق / غير المطابق) فوق شاشة المسح ========== -->
+  <div class="popup" id="popup" data-kind="" hidden>
+    <div class="popup-backdrop" data-action="popup-close"></div>
+    <div class="popup-box" role="dialog" aria-modal="true" aria-labelledby="popup-title">
+      <header class="popup-head">
+        <h2 class="popup-title" id="popup-title"></h2>
+        <button type="button" class="icon-btn" data-action="popup-close" aria-label="إغلاق"><span aria-hidden="true">✕</span></button>
+      </header>
+      <div class="sheet popup-list" id="popup-list"></div>
+    </div>
+  </div>
 
   <!-- ========== شاشة النتائج ========== -->
   <section class="screen" id="screen-results" data-screen="results" hidden>
