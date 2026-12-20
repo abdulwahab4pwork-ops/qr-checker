@@ -13,6 +13,17 @@ import { loadOtherRooms, refreshDeptFile, removeDeptFile, roomsText } from './de
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
+/* ===== اتجاه النص المختلط (عربي + إنكليزي/أرقام) =====
+   في السطر العربي يفصل المتصفح الأرقام عن الحروف الإنكليزية، فيظهر مثلاً "غرفة 12.xlsx" بشكل "xlsx.12 غرفة".
+   نعزل كل مقطع إنكليزي/رقمي (مثل 12.xlsx أو QR-101) ليُعرض كوحدة واحدة من اليسار لليمين،
+   بينما تبقى الجملة كلها من اليمين لليسار. للعرض فقط: لا يُستخدم في الحفظ أو النسخ أو البحث. */
+const LRI = '\u2066', PDI = '\u2069';
+const LTR_RUN = /[A-Za-z0-9\u00C0-\u024F](?:[^\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u2066-\u2069·،؛"«»—\n]*[A-Za-z0-9\u00C0-\u024F%])?/g;
+function fix(text) {
+  const s = String(text ?? '');
+  return /[A-Za-z0-9]/.test(s) ? s.replace(LTR_RUN, (m) => LRI + m + PDI) : s;
+}
+
 /* ===== التنقل بين الشاشات ===== */
 let current = 'mode';
 
@@ -105,7 +116,7 @@ let picked = null;   // { fileName, buffer, table }
 let loadSeq = 0;
 
 function showMessage(text, isError = false, el = $('#home-message')) {
-  el.textContent = text || '';
+  el.textContent = fix(text || '');
   el.hidden = !text;
   el.classList.toggle('error', isError);
 }
@@ -114,7 +125,7 @@ function fillSelect(select, columns, selected) {
   select.replaceChildren(...columns.map((c) => {
     const o = document.createElement('option');
     o.value = c.col;
-    o.textContent = `${colLetter(c.col)} — ${c.title || 'بدون عنوان'}`;
+    o.textContent = fix(`${colLetter(c.col)} — ${c.title || 'بدون عنوان'}`);
     o.selected = c.col === selected;
     return o;
   }));
@@ -132,7 +143,7 @@ function updateHint() {
     ? `${coded} صف فيها رمز`
     : 'عمود الرمز المختار فارغ، اختر عموداً آخر';
   if (dup > 0) text += ` · ${dup} رمز مكرر`;
-  $('#col-hint').textContent = text;
+  $('#col-hint').textContent = fix(text);
   btnStart.disabled = coded === 0;
 }
 
@@ -141,8 +152,8 @@ function showPicked(fileName, buffer, table, cols) {
   picked = { fileName, buffer, table };
   fillSelect(nameSel, table.columns, cols.nameCol);
   fillSelect(qrSel, table.columns, cols.qrCol);
-  $('#file-name').textContent = fileName;
-  $('#row-count').textContent = table.rows.length;
+  $('#file-name').textContent = fix(fileName);
+  $('#row-count').textContent = fix(table.rows.length);
   fileInfo.hidden = false;
   btnDelete.hidden = false;
   showMessage('');
@@ -188,7 +199,7 @@ function enterScan(session, table) {
   state.rows = new Map(table.rows.map((r) => [r.row, r.cells]));   // رقم الصف -> الخلايا
   loadOthers();
 
-  $('#count-total').textContent = countCoded(table, session.qrCol);
+  $('#count-total').textContent = fix(countCoded(table, session.qrCol));
   updateCounters();
   showLastScan(session.lastScan);
   setCard('idle');
@@ -257,7 +268,7 @@ async function createSession() {
   // طلب تخزين دائم حتى لا يحذف المتصفح الجلسة عند امتلاء المساحة
   navigator.storage?.persist?.().catch(() => {});
   btnResume.hidden = btnRestart.hidden = false;
-  btnResume.textContent = `متابعة الجلسة السابقة (${session.fileName})`;
+  btnResume.textContent = fix(`متابعة الجلسة السابقة (${session.fileName})`);
   btnDelete.hidden = false;
   enterScan(session, picked.table);   // يحدّث ملف الدائرة المشترك أيضاً (loadOthers)
 }
@@ -315,7 +326,7 @@ let confirmDone = null;
 
 function askConfirm(text) {
   confirmDone?.(false);
-  $('#confirm-text').textContent = text;
+  $('#confirm-text').textContent = fix(text);
   confirmBox.hidden = false;
   document.body.classList.add('popup-open');
   return new Promise((resolve) => { confirmDone = resolve; });
@@ -354,8 +365,8 @@ function openHome() {
   btnDelete.hidden = true;
   showMessage('');
 
-  $('#home-title').textContent = ctx.room ? ctx.room.name : 'ملف واحد';
-  $('#home-subtitle').textContent = ctx.dept ? `دائرة: ${ctx.dept.name}` : '';
+  $('#home-title').textContent = fix(ctx.room ? ctx.room.name : 'ملف واحد');
+  $('#home-subtitle').textContent = fix(ctx.dept ? `دائرة: ${ctx.dept.name}` : '');
   $('#home-subtitle').hidden = !ctx.dept;
 
   show('home');
@@ -370,7 +381,7 @@ async function checkSaved() {
     if (saved?.imported && key === ctx.key) return await showImported(key);
     if (saved && key === ctx.key) {
       btnResume.hidden = btnRestart.hidden = false;
-      btnResume.textContent = `متابعة الجلسة السابقة (${saved.fileName})`;
+      btnResume.textContent = fix(`متابعة الجلسة السابقة (${saved.fileName})`);
       btnDelete.hidden = false;
     }
   } catch (err) {
@@ -409,7 +420,7 @@ async function deleteFile() {
   const progress = saved && (saved.matchedRows.length || saved.unregistered.length)
     ? '\nسيتم حذف تقدّم المسح المحفوظ أيضاً، تأكد من حفظ النتائج أولاً.'
     : '';
-  if (!confirm(`حذف الملف "${name}" من التطبيق؟${progress}`)) return;
+  if (!confirm(fix(`حذف الملف "${name}" من التطبيق؟${progress}`))) return;
 
   // نسخة للتراجع: الجلسة مع الملف، والملف المختار وأعمدته (إن لم يُبدأ مسحه بعد)
   const where = ctx;
@@ -465,16 +476,16 @@ function folderItem(icon, name, meta, onOpen, onRename, onDelete) {
   open.className = 'folder-open';
   open.innerHTML = '<span class="folder-icon" aria-hidden="true"></span>'
     + '<span class="folder-text"><span class="folder-name"></span><span class="folder-meta"></span></span>';
-  $('.folder-icon', open).textContent = icon;
-  $('.folder-name', open).textContent = name;
-  $('.folder-meta', open).textContent = meta;
+  $('.folder-icon', open).textContent = fix(icon);
+  $('.folder-name', open).textContent = fix(name);
+  $('.folder-meta', open).textContent = fix(meta);
   open.addEventListener('click', onOpen);
 
   const tool = (label, text, fn) => {
     const b = document.createElement('button');
     b.className = 'folder-tool';
     b.setAttribute('aria-label', `${label} ${name}`);
-    b.textContent = text;
+    b.textContent = fix(text);
     b.addEventListener('click', fn);
     return b;
   };
@@ -486,7 +497,7 @@ function folderItem(icon, name, meta, onOpen, onRename, onDelete) {
 function emptyItem(text) {
   const li = document.createElement('li');
   li.className = 'empty';
-  li.textContent = text;
+  li.textContent = fix(text);
   return li;
 }
 
@@ -508,12 +519,12 @@ function hideUndo() {
 function showUndo(text, restore) {
   hideUndo();
   undoAction = restore;
-  $('#undo-text').textContent = text;
+  $('#undo-text').textContent = fix(text);
   const end = Date.now() + UNDO_MS;
   const count = $('#undo-count');
-  count.textContent = Math.ceil(UNDO_MS / 1000);
+  count.textContent = fix(Math.ceil(UNDO_MS / 1000));
   undoTick = setInterval(() => {
-    count.textContent = Math.max(1, Math.ceil((end - Date.now()) / 1000));
+    count.textContent = fix(Math.max(1, Math.ceil((end - Date.now()) / 1000)));
   }, 200);
   const bar = $('#undo-bar');
   bar.classList.remove('run');
@@ -592,7 +603,7 @@ function renderDepts() {
     },
     async () => {
       const extra = d.rooms.length ? ` وكل غرفها (${d.rooms.length}) مع ملفاتها وتقدّم المسح` : '';
-      if (!confirm(`حذف دائرة "${d.name}"${extra}؟`)) return;
+      if (!confirm(fix(`حذف دائرة "${d.name}"${extra}؟`))) return;
       // نسخة للتراجع: الدائرة ومكانها وجلسات غرفها مع ملفاتها
       const at = tree.depts.indexOf(d);
       const sessions = await Promise.all(d.rooms.map((r) => loadSession(r.id).catch(() => null)));
@@ -616,7 +627,7 @@ function renderDepts() {
 
 function openRooms(dept) {
   ctx = { key: '', dept, room: null };
-  $('#rooms-title').textContent = dept.name;
+  $('#rooms-title').textContent = fix(dept.name);
   showMessage('', false, $('#rooms-message'));
   if (current === 'depts') roomSearch.value = '';   // نحتفظ بالبحث عند الرجوع من الغرفة
   renderRooms();
@@ -634,7 +645,7 @@ function renderRooms() {
     () => openRoom(r),
     () => openRoomMenu(dept, r),
     async () => {
-      if (!confirm(`حذف غرفة "${r.name}" مع ملفها وتقدّم المسح؟`)) return;
+      if (!confirm(fix(`حذف غرفة "${r.name}" مع ملفها وتقدّم المسح؟`))) return;
       // نسخة للتراجع: الغرفة ومكانها وجلستها مع ملفها
       const at = dept.rooms.indexOf(r);
       const saved = await loadSession(r.id).catch(() => null);
@@ -681,13 +692,13 @@ let menuTarget = null;             // { dept, room }
 
 async function openRoomMenu(dept, room) {
   menuTarget = { dept, room };
-  $('#room-menu-title').textContent = room.name;
-  $('#room-menu-file').textContent = '';
+  $('#room-menu-title').textContent = fix(room.name);
+  $('#room-menu-file').textContent = fix('');
   roomMenu.hidden = false;
   document.body.classList.add('popup-open');
   try {
     const s = await peekSession(room.id);
-    if (menuTarget?.room === room) $('#room-menu-file').textContent = s ? `الملف الحالي: ${s.fileName}` : 'لا يوجد ملف';
+    if (menuTarget?.room === room) $('#room-menu-file').textContent = fix(s ? `الملف الحالي: ${s.fileName}` : 'لا يوجد ملف');
   } catch (err) {
     console.warn('IndexedDB:', err);
   }
@@ -886,8 +897,8 @@ const FADE_MS = 200;        // مدة الخفوت
 let cardTimer = null;
 
 function updateCounters() {
-  $('#count-matched').textContent = state.session.matchedRows.length;
-  $('#count-unreg').textContent = state.session.unregistered.length;
+  $('#count-matched').textContent = fix(state.session.matchedRows.length);
+  $('#count-unreg').textContent = fix(state.session.unregistered.length);
 }
 
 // هل طوبقت كل ايتمات الملف؟
@@ -920,11 +931,11 @@ function setCard(status, detail = '', label = CARD[status].label, code = '') {
   if (status === 'idle' && isComplete()) return setCard('done', 'كل الايتمات مطابقة');
   clearTimeout(cardTimer);
   card.classList.remove('fade');
-  $('.result-icon', card).textContent = CARD[status].icon;
-  $('.result-label', card).textContent = label;
-  $('.result-name', card).textContent = status === 'idle' ? 'المسح يعمل تلقائياً' : detail;
+  $('.result-icon', card).textContent = fix(CARD[status].icon);
+  $('.result-label', card).textContent = fix(label);
+  $('.result-name', card).textContent = fix(status === 'idle' ? 'المسح يعمل تلقائياً' : detail);
   card.dataset.status = status === 'free' ? 'ok' : status;   // المسح الحر بلون المطابق
-  $('.result-code', card).textContent = code;   // رمز الـ QR الممسوح تحت اسم الايتم
+  $('.result-code', card).textContent = fix(code);   // رمز الـ QR الممسوح تحت اسم الايتم
   $('.result-code', card).hidden = !code;
 
   if (status !== 'idle' && status !== 'done' && status !== 'free') {
@@ -941,9 +952,9 @@ const LAST_STATUS = { ok: 'مطابق', warn: 'ممسوح سابقاً', bad: '�
 function showLastScan(last) {
   const bar = $('#last-scan');
   bar.dataset.status = last?.status || 'none';
-  $('#last-scan-code').textContent = last?.code || '—';
-  $('#last-scan-name').textContent = last?.name || '';
-  $('#last-scan-status').textContent = last ? LAST_STATUS[last.status] || '' : '';
+  $('#last-scan-code').textContent = fix(last?.code || '—');
+  $('#last-scan-name').textContent = fix(last?.name || '');
+  $('#last-scan-status').textContent = fix(last ? LAST_STATUS[last.status] || '' : '');
   bar.classList.remove('flash');
   if (last) { void bar.offsetWidth; bar.classList.add('flash'); }
 }
@@ -990,7 +1001,7 @@ function onCode(text) {
 function stopScanning() {
   stopCamera();
   torchBtn.hidden = true;
-  $('#scan-done-text').textContent = `${state.session.matchedRows.length} من ${countCoded(state.table, state.session.qrCol)} مطابق`;
+  $('#scan-done-text').textContent = fix(`${state.session.matchedRows.length} من ${countCoded(state.table, state.session.qrCol)} مطابق`);
   $('#btn-done-rooms').hidden = !ctx.dept;
   $('#scan-done').hidden = false;
 }
@@ -1023,7 +1034,7 @@ const fingerDist = () => {
 function showZoom(value) {
   const z = getZoom();
   // نعرض النسبة بالنسبة لأقل تكبير (1×) حتى لو كانت الكاميرا تبدأ من رقم آخر
-  zoomBadge.textContent = `${(value / z.min).toFixed(1)}×`;
+  zoomBadge.textContent = fix(`${(value / z.min).toFixed(1)}×`);
   zoomBadge.hidden = false;
   clearTimeout(badgeTimer);
   badgeTimer = setTimeout(() => { zoomBadge.hidden = true; }, 1200);
@@ -1095,7 +1106,7 @@ function enterFree() {
   setFree(true);
   freeText = '';
   copyBtn.disabled = true;
-  copyBtn.textContent = 'نسخ الرمز';
+  copyBtn.textContent = fix('نسخ الرمز');
   $('#screen-scan').classList.remove('list-open');
   setCard('idle');
   show('scan');
@@ -1106,7 +1117,7 @@ function onFreeCode(text) {
   freeText = text;
   setCard('free', '', undefined, text);
   copyBtn.disabled = false;
-  copyBtn.textContent = 'نسخ الرمز';
+  copyBtn.textContent = fix('نسخ الرمز');
   showVerdict('ok');
   feedback('ok');
 }
@@ -1129,9 +1140,9 @@ async function copyCode() {
     try { ok = document.execCommand('copy'); } catch { ok = false; }
     ta.remove();
   }
-  copyBtn.textContent = ok ? 'تم النسخ ✓' : 'تعذّر النسخ';
+  copyBtn.textContent = fix(ok ? 'تم النسخ ✓' : 'تعذّر النسخ');
   const copied = freeText;
-  setTimeout(() => { if (freeText === copied) copyBtn.textContent = 'نسخ الرمز'; }, 1500);
+  setTimeout(() => { if (freeText === copied) copyBtn.textContent = fix('نسخ الرمز'); }, 1500);
 }
 
 /* ===== قائمة مواد الغرفة في شاشة المسح (ت + الرمز + الاسم) ===== */
@@ -1145,7 +1156,7 @@ function renderScanList() {
   const { session, table } = state;
   const el = (tag, text, cls) => {
     const e = document.createElement(tag);
-    if (text !== undefined) e.textContent = text;
+    if (text !== undefined) e.textContent = fix(text);
     if (cls) e.className = cls;
     return e;
   };
@@ -1184,7 +1195,7 @@ function showScanList(open) {
   scanList.hidden = !open;
   $('#screen-scan').classList.toggle('list-open', open);
   scanListBtn.setAttribute('aria-expanded', String(open));
-  $('#scan-list-label').textContent = open ? 'إخفاء قائمة المواد' : 'عرض قائمة المواد';
+  $('#scan-list-label').textContent = fix(open ? 'إخفاء قائمة المواد' : 'عرض قائمة المواد');
 }
 
 /* ===== قائمة منبثقة من عدادات شاشة المسح: المطابق / غير المطابق (ت + الرمز + الاسم) ===== */
@@ -1207,12 +1218,12 @@ function popupRows(kind) {
 function renderPopup() {
   const el = (tag, text, cls) => {
     const e = document.createElement(tag);
-    if (text !== undefined) e.textContent = text;
+    if (text !== undefined) e.textContent = fix(text);
     if (cls) e.className = cls;
     return e;
   };
   const rows = popupRows(popupKind);
-  $('#popup-title').textContent = `${popupKind === 'matched' ? 'المطابق' : 'غير المطابق'} (${rows.length})`;
+  $('#popup-title').textContent = fix(`${popupKind === 'matched' ? 'المطابق' : 'غير المطابق'} (${rows.length})`);
   const box = $('#popup-list');
   if (!rows.length) {
     box.replaceChildren(el('p', 'لا توجد عناصر', 'list-more'));
@@ -1278,7 +1289,7 @@ async function openCamera() {
   try {
     await startCamera(video, onCode);
   } catch (err) {
-    $('#camera-msg-text').textContent = err.message;
+    $('#camera-msg-text').textContent = fix(err.message);
     $('#camera-msg').hidden = false;
     return;
   }
@@ -1295,7 +1306,7 @@ let files = {};             // { marked: {promise, buffer}, unreg: {promise, buf
 
 function resultsMessage(text, kind = '') {
   const el = $('#results-message');
-  el.textContent = text;
+  el.textContent = fix(text);
   el.hidden = !text;
   el.className = 'message' + (kind ? ' ' + kind : '');
 }
@@ -1309,7 +1320,7 @@ function fillList(id, items) {
     parts.forEach(([c, t]) => {
       const span = document.createElement('span');
       span.className = c;
-      span.textContent = t;
+      span.textContent = fix(t);
       li.append(span);
     });
     frag.append(li);
@@ -1337,7 +1348,7 @@ function matchedItems(session) {
 function fillMatched(items) {
   const el = (tag, text, cls) => {
     const e = document.createElement(tag);
-    if (text !== undefined) e.textContent = text;
+    if (text !== undefined) e.textContent = fix(text);
     if (cls) e.className = cls;
     return e;
   };
@@ -1398,7 +1409,7 @@ function setRemaining(session, table, matchedSet) {
 function fillRemaining() {
   const el = (tag, text, cls) => {
     const e = document.createElement(tag);
-    if (text !== undefined) e.textContent = text;
+    if (text !== undefined) e.textContent = fix(text);
     if (cls) e.className = cls;
     return e;
   };
@@ -1440,7 +1451,7 @@ function fillRemaining() {
 function fillOther(items) {
   const el = (tag, text, cls) => {
     const e = document.createElement(tag);
-    if (text !== undefined) e.textContent = text;
+    if (text !== undefined) e.textContent = fix(text);
     if (cls) e.className = cls;
     return e;
   };
@@ -1478,7 +1489,7 @@ function fillSheet(table, matchedSet, times) {
     && (c.title || table.rows.some((r) => r.cells[c.col])));
   const el = (tag, text, cls) => {
     const e = document.createElement(tag);
-    if (text !== undefined) e.textContent = text;
+    if (text !== undefined) e.textContent = fix(text);
     if (cls) e.className = cls;
     return e;
   };
@@ -1524,7 +1535,7 @@ function openMatch() {
   const head = tbl.createTHead().insertRow();
   ['ت', 'الرمز', 'الاسم', 'الحالة'].forEach((t, i) => {
     const th = document.createElement('th');
-    th.textContent = t;
+    th.textContent = fix(t);
     if (i === 0) th.className = 'seq';
     head.append(th);
   });
@@ -1536,16 +1547,16 @@ function openMatch() {
     if (ok) tr.className = 'row-ok';
     const seq = tr.insertCell();
     seq.className = 'seq';
-    seq.textContent = i + 1;
-    tr.insertCell().textContent = r.cells[session.qrCol];
-    tr.insertCell().textContent = r.cells[session.nameCol] || '';
+    seq.textContent = fix(i + 1);
+    tr.insertCell().textContent = fix(r.cells[session.qrCol]);
+    tr.insertCell().textContent = fix(r.cells[session.nameCol] || '');
     const status = tr.insertCell();
     status.className = 'status';
-    status.textContent = ok ? '✓ مطابق' : 'لم يُمسح';
+    status.textContent = fix(ok ? '✓ مطابق' : 'لم يُمسح');
   });
 
   $('#sheet-match').replaceChildren(tbl);
-  $('#match-subtitle').textContent = `${ctx.room ? ctx.room.name + ' · ' : ''}مطابق ${matchedSet.size} من ${items.length}`;
+  $('#match-subtitle').textContent = fix(`${ctx.room ? ctx.room.name + ' · ' : ''}مطابق ${matchedSet.size} من ${items.length}`);
   show('match');
   $('#sheet-match').scrollTop = 0;
 }
@@ -1582,12 +1593,12 @@ async function openResults() {
   ]);
   const inOther = unregList.filter((u) => u.other.length).length;
 
-  $('#sum-matched').textContent = session.matchedRows.length;
-  $('#sum-remaining').textContent = remaining;
-  $('#sum-unreg').textContent = unreg.length;
-  $('#tab-unreg').textContent = `غير مطابق (${unreg.length})`;
-  $('#tab-matched').textContent = `مطابق (${session.matchedRows.length})`;
-  $('#tab-remaining').textContent = `متبقي (${remaining})`;
+  $('#sum-matched').textContent = fix(session.matchedRows.length);
+  $('#sum-remaining').textContent = fix(remaining);
+  $('#sum-unreg').textContent = fix(unreg.length);
+  $('#tab-unreg').textContent = fix(`غير مطابق (${unreg.length})`);
+  $('#tab-matched').textContent = fix(`مطابق (${session.matchedRows.length})`);
+  $('#tab-remaining').textContent = fix(`متبقي (${remaining})`);
   setRemaining(session, table, matchedSet);
   fillSheet(table, matchedSet, times);
   const matched = matchedItems(session);
@@ -1595,7 +1606,7 @@ async function openResults() {
   fillList('list-unregistered', unreg);
   fillOther(unregList.filter((u) => u.other.length));
   $('#tab-other').hidden = !inOther;
-  $('#tab-other').textContent = `في غرف أخرى (${inOther})`;
+  $('#tab-other').textContent = fix(`في غرف أخرى (${inOther})`);
   selectTab('excel');
   resultsMessage(inOther ? `${inOther} من الرموز غير المطابقة موجودة في غرف أخرى من نفس الدائرة` : '');
 
@@ -1630,7 +1641,7 @@ async function saveFile(kind, btn) {
   if (!entry.buffer) {
     const label = btn.textContent;
     btn.classList.add('busy');
-    btn.textContent = 'جاري التجهيز…';
+    btn.textContent = fix('جاري التجهيز…');
     try {
       await entry.promise;
       resultsMessage('الملف جاهز، اضغط الزر مرة أخرى للحفظ');
@@ -1643,7 +1654,7 @@ async function saveFile(kind, btn) {
       }[kind]);
     } finally {
       btn.classList.remove('busy');
-      btn.textContent = label;
+      btn.textContent = fix(label);
     }
     return;
   }
