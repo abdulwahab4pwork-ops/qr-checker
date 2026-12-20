@@ -402,6 +402,7 @@ function folderItem(icon, name, meta, onOpen, onRename, onDelete) {
     return b;
   };
   li.append(open, tool('تعديل اسم', '✎', onRename), tool('حذف', '🗑', onDelete));
+  li.dataset.key = searchKey(name);   // للبحث
   return li;
 }
 
@@ -411,6 +412,28 @@ function emptyItem(text) {
   li.textContent = text;
   return li;
 }
+
+/* ===== البحث في الدوائر والغرف: إخفاء العناصر التي لا يطابق اسمها نص البحث ===== */
+function filterFolders(ul, input) {
+  const q = searchKey(input.value);
+  let shown = 0;
+  $$('li.folder', ul).forEach((li) => {
+    const hit = !q || li.dataset.key.includes(q);
+    li.hidden = !hit;
+    if (hit) shown++;
+  });
+  $('li.no-results', ul)?.remove();
+  if (q && !shown && $('li.folder', ul)) {
+    const li = emptyItem('لا توجد نتائج');
+    li.classList.add('no-results');
+    ul.append(li);
+  }
+}
+
+const deptSearch = $('#dept-search');
+const roomSearch = $('#room-search');
+deptSearch.addEventListener('input', () => filterFolders($('#dept-list'), deptSearch));
+roomSearch.addEventListener('input', () => filterFolders($('#room-list'), roomSearch));
 
 function askName(title, current) {
   const name = prompt(title, current)?.trim();
@@ -424,12 +447,14 @@ async function openDepts() {
   } catch (err) {
     console.warn('IndexedDB:', err);
   }
+  if (current === 'mode') deptSearch.value = '';   // نحتفظ بالبحث عند الرجوع من الغرف
   renderDepts();
   show('depts');
 }
 
 function renderDepts() {
   const ul = $('#dept-list');
+  deptSearch.hidden = !tree.depts.length;
   if (!tree.depts.length) return ul.replaceChildren(emptyItem('لا توجد دوائر بعد، أضف دائرة من الأسفل'));
 
   ul.replaceChildren(...tree.depts.map((d) => folderItem(
@@ -452,12 +477,14 @@ function renderDepts() {
       renderDepts();
     },
   )));
+  filterFolders(ul, deptSearch);
 }
 
 function openRooms(dept) {
   ctx = { key: '', dept, room: null };
   $('#rooms-title').textContent = dept.name;
   showMessage('', false, $('#rooms-message'));
+  if (current === 'depts') roomSearch.value = '';   // نحتفظ بالبحث عند الرجوع من الغرفة
   renderRooms();
   show('rooms');
 }
@@ -465,6 +492,7 @@ function openRooms(dept) {
 function renderRooms() {
   const dept = ctx.dept;
   const ul = $('#room-list');
+  roomSearch.hidden = !dept.rooms.length;
   if (!dept.rooms.length) return ul.replaceChildren(emptyItem('لا توجد غرف بعد، أضف غرفة من الأسفل'));
 
   const items = dept.rooms.map((r) => folderItem(
@@ -488,6 +516,7 @@ function renderRooms() {
     },
   ));
   ul.replaceChildren(...items);
+  filterFolders(ul, roomSearch);
 
   // حالة كل غرفة (اسم الملف والتقدّم) تُقرأ بعد الرسم
   dept.rooms.forEach(async (r, i) => {

@@ -75,6 +75,8 @@
     </header>
 
     <main class="content">
+      <input type="search" class="search-input" id="dept-search" placeholder="ابحث عن دائرة" aria-label="بحث في الدوائر"
+             autocomplete="off" enterkeyhint="search">
       <ul class="folders" id="dept-list"></ul>
     </main>
 
@@ -97,6 +99,8 @@
     </header>
 
     <main class="content">
+      <input type="search" class="search-input" id="room-search" placeholder="ابحث عن غرفة" aria-label="بحث في الغرف"
+             autocomplete="off" enterkeyhint="search">
       <label class="btn btn-file" id="folder-label" for="folder-input">
         <span aria-hidden="true">📂</span> رفع فولدر الغرف
       </label>
@@ -291,7 +295,7 @@
       <div class="sheet list" id="sheet-matched" data-list="matched" hidden></div>
       <!-- المواد التي لم تُمسح بعد، مع بحث بالاسم أو الرمز -->
       <div class="remaining-pane" data-list="remaining" hidden>
-        <input type="search" id="remaining-search" placeholder="ابحث بالاسم أو الرمز" aria-label="بحث في المتبقي"
+        <input type="search" class="search-input" id="remaining-search" placeholder="ابحث بالاسم أو الرمز" aria-label="بحث في المتبقي"
                autocomplete="off" enterkeyhint="search">
         <div class="sheet list" id="sheet-remaining"></div>
       </div>
