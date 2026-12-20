@@ -60,7 +60,7 @@ const media = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   // لون شريط المتصفح/الحالة يطابق خلفية التطبيق
-  $('meta[name="theme-color"]').content = theme === 'dark' ? '#131A18' : '#F3F5F4';
+  $('meta[name="theme-color"]').content = theme === 'dark' ? '#01161E' : '#EFF6E0';
   // الأيقونة تعرض الوضع الذي سننتقل إليه
   $$('.theme-icon').forEach((el) => { el.textContent = theme === 'dark' ? '☀' : '☾'; });
 }
