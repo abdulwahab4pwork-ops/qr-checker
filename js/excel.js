@@ -266,6 +266,48 @@ export async function buildMarked(session) {
 // عناوين عمود التسلسل (ت) المعروفة (بعد التطبيع)
 const SEQ_WORDS = ['ت', 'ت.', 'تسلسل', 'التسلسل', 'رت', 'ر.ت', 'م', 'رقم', 'الرقم', '#', 'no', 'no.', 'seq', 'sn', 's.n'];
 
+// عمود التسلسل: يُعاد ترقيمه فقط إذا كانت قيمه أرقاماً متتالية (1، 2، 3…)
+function seqInfo(table, { qrCol, nameCol }) {
+  const seqCol = table.columns.find((c) => c.col !== qrCol && c.col !== nameCol && c.title
+    && SEQ_WORDS.includes(norm(c.title).trim()))?.col;
+  let seqStart = null;
+  if (seqCol) {
+    const nums = table.rows.map((r) => Number(r.cells[seqCol]));
+    if (nums.length && nums.every((n, i) => Number.isInteger(n) && n === nums[0] + i)) seqStart = nums[0];
+  }
+  return { seqCol, seqStart };
+}
+
+// ExcelJS في المتصفح يعيد Uint8Array؛ نحفظ دائماً ArrayBuffer مثل الملف الأصلي
+function toArrayBuffer(out) {
+  return out instanceof ArrayBuffer ? out : out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+}
+
+/**
+ * يحذف صفوف ايتمات من ملف الغرفة الأصلي (الصفوف التي تحتها تصعد مكانها).
+ * rows: أرقام الصفوف في الملف. يعيد { buffer, rowMap } حيث rowMap: رقم الصف القديم -> الجديد
+ * للصفوف الباقية فقط (الصف المحذوف غير موجود فيها).
+ */
+export async function deleteItems(session, rows) {
+  const table = await readTable(session.fileBuffer.slice(0), session.sheetName);
+  const wb = new window.ExcelJS.Workbook();
+  await wb.xlsx.load(session.fileBuffer.slice(0));
+  const ws = wb.getWorksheet(table.sheetName) || wb.worksheets[0];
+  const { seqCol, seqStart } = seqInfo(table, session);
+
+  const del = new Set(rows.map(Number));
+  // من الأسفل للأعلى حتى لا تتغير أرقام الصفوف التي لم تُحذف بعد
+  [...del].sort((a, b) => b - a).forEach((r) => ws.spliceRows(r, 1));
+
+  const sorted = [...del].sort((a, b) => a - b);
+  const below = (r) => { let n = 0; while (n < sorted.length && sorted[n] < r) n++; return n; };
+  const rest = table.rows.filter((r) => !del.has(r.row)).map((r) => ({ orig: r.row, row: r.row - below(r.row) }));
+  if (seqStart !== null) rest.forEach((r, i) => { ws.getRow(r.row).getCell(seqCol).value = seqStart + i; });
+
+  const rowMap = new Map(rest.map((r) => [r.orig, r.row]));
+  return { buffer: toArrayBuffer(await wb.xlsx.writeBuffer()), rowMap };
+}
+
 /**
  * يضيف ايتمات جديدة إلى ملف الغرفة الأصلي.
  * items: [{ code, name, place: 'end' | 'sorted' }] بترتيب إضافتها.
@@ -280,14 +322,7 @@ export async function addItems(session, items) {
   await wb.xlsx.load(session.fileBuffer.slice(0));
   const ws = wb.getWorksheet(table.sheetName) || wb.worksheets[0];
 
-  // عمود التسلسل: يُرقَّم فقط إذا كانت قيمه أرقاماً متتالية
-  const seqCol = table.columns.find((c) => c.col !== qrCol && c.col !== nameCol && c.title
-    && SEQ_WORDS.includes(norm(c.title).trim()))?.col;
-  let seqStart = null;
-  if (seqCol) {
-    const nums = table.rows.map((r) => Number(r.cells[seqCol]));
-    if (nums.every((n, i) => Number.isInteger(n) && n === nums[0] + i)) seqStart = nums[0];
-  }
+  const { seqCol, seqStart } = seqInfo(table, session);
 
   // الرموز الرقمية تُكتب أرقاماً إذا كانت رموز الملف أرقاماً (حتى لا يظهر تحذير "رقم مخزّن كنص")
   const numericCodes = table.rows.some((r) => typeof ws.getRow(r.row).getCell(qrCol).value === 'number');
@@ -316,9 +351,7 @@ export async function addItems(session, items) {
   if (seqStart !== null) rows.forEach((r, i) => { ws.getRow(r.row).getCell(seqCol).value = seqStart + i; });
 
   const rowMap = new Map(rows.filter((r) => r.orig !== null).map((r) => [r.orig, r.row]));
-  const out = await wb.xlsx.writeBuffer();
-  const buffer = out instanceof ArrayBuffer ? out : out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
-  return { buffer, rowMap };
+  return { buffer: toArrayBuffer(await wb.xlsx.writeBuffer()), rowMap };
 }
 
 /** ملف الغير مسجل: "الرمز" و "وقت المسح"، وإذا وُجد بعضها في غرف أخرى من نفس الدائرة

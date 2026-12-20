@@ -385,6 +385,54 @@
     </div>
   </section>
 
+  <!-- ========== حذف ايتمات من ملف الغرفة (من زر القلم) ==========
+       طريقتان للتحديد: كتابة الرمز والاسم (مطابقة مع الملف)، أو النقر على الايتم في قائمة الملف -->
+  <section class="screen" id="screen-del" data-screen="del" data-mode="find" hidden>
+    <header class="topbar">
+      <button class="icon-btn" data-action="del-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <div class="title-wrap">
+        <h1 class="title">حذف ايتمات</h1>
+        <p class="subtitle" id="del-subtitle"></p>
+      </div>
+    </header>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-del-mode="find">كتابة الرمز والاسم</button>
+      <button class="tab" role="tab" aria-selected="false" data-del-mode="list">اختيار من القائمة</button>
+    </div>
+
+    <!-- 1) كتابة الرمز والاسم -->
+    <form class="content del-pane" data-pane="find" id="del-find-form" novalidate>
+      <input type="text" class="search-input" id="del-code" placeholder="الرمز" aria-label="الرمز"
+             autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next">
+      <input type="text" class="search-input" id="del-name" placeholder="الاسم" aria-label="الاسم"
+             autocomplete="off" enterkeyhint="search">
+      <button class="btn btn-secondary" type="submit"><span aria-hidden="true">🔍</span> بحث وتحديد</button>
+      <p class="message" id="del-find-msg" hidden></p>
+      <p class="add-label" id="del-sel-title" hidden>الايتمات المحددة (انقر لإلغاء التحديد)</p>
+      <div class="sheet card del-table" id="del-sel-box" hidden>
+        <table><thead><tr><th class="seq">ت</th><th>الرمز</th><th>الاسم</th></tr></thead><tbody id="del-sel"></tbody></table>
+      </div>
+    </form>
+
+    <!-- 2) قائمة الملف: النقر يحدد/يلغي التحديد -->
+    <div class="content del-pane" data-pane="list">
+      <input type="search" class="search-input" id="del-search" placeholder="ابحث بالرمز أو الاسم" aria-label="بحث في الايتمات"
+             autocomplete="off" enterkeyhint="search">
+      <div class="sheet card del-table del-all">
+        <table><thead><tr><th class="seq">ت</th><th>الرمز</th><th>الاسم</th></tr></thead><tbody id="del-all"></tbody></table>
+        <p class="list-more" id="del-more" hidden></p>
+      </div>
+    </div>
+
+    <footer class="actions">
+      <button class="btn btn-primary btn-del" id="btn-del" data-action="del-confirm" disabled>
+        <span aria-hidden="true">🗑</span> <span id="btn-del-text">حذف المحدد</span>
+      </button>
+      <button class="btn btn-ghost" type="button" data-action="del-back">إلغاء والخروج</button>
+    </footer>
+  </section>
+
   <!-- ========== قائمة منبثقة (المطابق / غير المطابق) فوق شاشة المسح ========== -->
   <div class="popup" id="popup" data-kind="" hidden>
     <div class="popup-backdrop" data-action="popup-close"></div>
@@ -416,6 +464,9 @@
       <button type="button" class="btn btn-secondary" data-menu="add-items" id="menu-add-items" hidden>
         <span aria-hidden="true">＋</span> إضافة ايتمات جديدة للملف
       </button>
+      <button type="button" class="btn btn-secondary btn-danger" data-menu="del-items" id="menu-del-items" hidden>
+        <span aria-hidden="true">🗑</span> حذف ايتمات من الملف
+      </button>
       <button type="button" class="btn btn-ghost" data-menu="close">إلغاء</button>
     </div>
   </div>
@@ -436,6 +487,10 @@
     <div class="popup-box confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text">
       <span class="confirm-icon" aria-hidden="true">!</span>
       <p class="confirm-text" id="confirm-text"></p>
+      <!-- قائمة اختيارية بالعناصر المعنية (مثلاً الايتمات المحددة للحذف) -->
+      <div class="sheet confirm-list" id="confirm-list" hidden>
+        <table><thead><tr><th class="seq">ت</th><th>الرمز</th><th>الاسم</th></tr></thead><tbody></tbody></table>
+      </div>
       <div class="actions-row">
         <button type="button" class="btn btn-secondary" data-confirm="no">تراجع</button>
         <button type="button" class="btn btn-primary btn-warn" data-confirm="yes">موافق</button>

@@ -1060,3 +1060,28 @@ body::before {
   #screen-add .add-camera { grid-column: 1; grid-row: 1 / -1; min-height: 0; }
   #screen-add[data-step="scan"] { max-width: none; }
 }
+
+/* ===== حذف ايتمات من ملف الغرفة ===== */
+#screen-del { height: 100vh; height: 100dvh; min-height: 0; }
+#screen-del .del-pane { display: none; min-height: 0; }
+#screen-del[data-mode="find"] .del-pane[data-pane="find"],
+#screen-del[data-mode="list"] .del-pane[data-pane="list"] { display: flex; }
+.del-table { padding: 0; overflow: auto; flex: 0 1 auto; min-height: 0; }
+.del-all { flex: 1 1 0; }
+.del-table td { white-space: normal; overflow-wrap: anywhere; }
+.del-table td.seq { white-space: nowrap; }
+.del-table tbody tr { cursor: pointer; }
+.del-table tbody tr.sel td { background: var(--bad-bg); color: var(--bad); font-weight: 700; }
+#del-sel tr td:last-child::after { content: ' ✕'; color: var(--bad); }
+.btn-del:not(:disabled) {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 60%), var(--bad);
+  border-color: rgb(255 255 255 / 0.25); color: var(--on-primary);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 8px 20px -8px var(--bad);
+}
+.confirm-list {
+  width: 100%; max-height: 38vh; max-height: 38dvh;
+  border: 1px solid var(--glass-border, var(--border)); border-radius: var(--radius-sm);
+  text-align: start; font-weight: 400;
+}
+.confirm-list td { white-space: normal; overflow-wrap: anywhere; }
+.confirm-list td.seq { white-space: nowrap; }

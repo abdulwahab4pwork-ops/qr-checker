@@ -4,7 +4,7 @@ import { feedback, unlockAudio } from './feedback.js';
 import {
   readFileBuffer, readTable, guessColumns, buildIndex, countCoded, colLetter, UserError, MSG,
   buildMarked, buildUnregistered, buildMatched, shareOrDownload, markedFileName, findAddedCols,
-  extractCode, addItems,
+  extractCode, addItems, deleteItems,
 } from './excel.js';
 import {
   state, startSession, saveSession, loadSession, peekSession, clearSession, loadTree, saveTree,
@@ -63,7 +63,7 @@ function syncHistory() {
 window.addEventListener('popstate', () => {
   if (ignorePop) { ignorePop = false; return; }
   if (current === 'mode') return;
-  if (importing || adding?.saving) return syncHistory();   // لا نغادر أثناء إضافة الغرف أو حفظ الايتمات
+  if (importing || adding?.saving || deleting?.saving) return syncHistory();   // لا نغادر أثناء إضافة الغرف أو حفظ الايتمات
   if (confirmDone) { closeConfirm(false); return syncHistory(); }   // الرجوع = تراجع
   if (!roomMenu.hidden) { closeRoomMenu(); return syncHistory(); }
   if (popupKind) { closePopup(); return syncHistory(); }   // الرجوع يغلق القائمة المنبثقة أولاً
@@ -327,9 +327,25 @@ async function restart() {
 const confirmBox = $('#confirm');
 let confirmDone = null;
 
-function askConfirm(text) {
+// list (اختياري): [{ code, name }] تُعرض في جدول تحت الرسالة
+function askConfirm(text, list = null) {
   confirmDone?.(false);
   $('#confirm-text').textContent = fix(text);
+  const box = $('#confirm-list');
+  const tbody = $('tbody', box);
+  tbody.textContent = '';
+  (list || []).forEach((it, i) => {
+    const tr = document.createElement('tr');
+    for (const [t, cls] of [[i + 1, 'seq'], [it.code || '—'], [it.name || '—']]) {
+      const td = document.createElement('td');
+      if (cls) td.className = cls;
+      td.textContent = fix(t);
+      tr.append(td);
+    }
+    tbody.append(tr);
+  });
+  box.hidden = !list?.length;
+  box.scrollTop = 0;
   confirmBox.hidden = false;
   document.body.classList.add('popup-open');
   return new Promise((resolve) => { confirmDone = resolve; });
@@ -697,14 +713,14 @@ async function openRoomMenu(dept, room) {
   menuTarget = { dept, room };
   $('#room-menu-title').textContent = fix(room.name);
   $('#room-menu-file').textContent = fix('');
-  $('#menu-add-items').hidden = true;
+  $('#menu-add-items').hidden = $('#menu-del-items').hidden = true;
   roomMenu.hidden = false;
   document.body.classList.add('popup-open');
   try {
     const s = await peekSession(room.id);
     if (menuTarget?.room === room) {
       $('#room-menu-file').textContent = fix(s ? `الملف الحالي: ${s.fileName}` : 'لا يوجد ملف');
-      $('#menu-add-items').hidden = !s;   // الإضافة تحتاج ملفاً للغرفة
+      $('#menu-add-items').hidden = $('#menu-del-items').hidden = !s;   // الإضافة والحذف تحتاجان ملفاً للغرفة
     }
   } catch (err) {
     console.warn('IndexedDB:', err);
@@ -723,6 +739,7 @@ roomMenu.addEventListener('click', async (e) => {
   const target = menuTarget;
   closeRoomMenu();
   if (b.dataset.menu === 'add-items' && target) return startAddItems(target.dept, target.room);
+  if (b.dataset.menu === 'del-items' && target) return startDelItems(target.dept, target.room);
   if (b.dataset.menu !== 'rename' || !target) return;
   const name = askName('اسم الغرفة', target.room.name);
   if (!name) return;
@@ -946,6 +963,42 @@ function addBack() {
   }
 }
 
+// يعدّل ملف الغرفة (إضافة/حذف صفوف) ويحدّث أرقام صفوف التقدّم المحفوظ، ثم شريط تراجع 5 ثوانٍ.
+// change(old) يعيد { buffer, rowMap }: rowMap رقم الصف القديم -> الجديد (الصف غير الموجود فيها حُذف).
+async function rewriteRoomFile({ dept, room }, change, undoText, done) {
+  const old = await loadSession(room.id);
+  if (!old) throw new UserError('لم أجد ملف الغرفة');
+  const { buffer, rowMap } = await change(old);
+  const table = await readTable(buffer.slice(0), old.sheetName);
+  const kept = (r) => rowMap.has(Number(r));
+  const move = (r) => rowMap.get(Number(r));
+  const session = {
+    ...old,
+    fileBuffer: buffer,
+    total: countCoded(table, old.qrCol),
+    matchedRows: old.matchedRows.filter(kept).map(move),
+    matchedTimes: Object.fromEntries(Object.entries(old.matchedTimes || {})
+      .filter(([r]) => kept(r)).map(([r, t]) => [move(r), t])),
+    history: old.history
+      .filter((h) => h.row === undefined || kept(h.row))
+      .map((h) => (h.row !== undefined ? { ...h, row: move(h.row) } : h)),
+    editedAt: Date.now(),
+  };
+  await startSession(room.id, session);
+  const forget = () => {
+    if (state.key === room.id) { state.session = state.table = state.index = state.rows = null; files = {}; }
+  };
+  forget();
+  refreshDeptFile(dept);
+  done();
+  showUndo(undoText, async () => {
+    await startSession(room.id, old);
+    forget();
+    refreshDeptFile(dept);
+    if (current === 'rooms') renderRooms();
+  });
+}
+
 // حفظ وخروج: كتابة الايتمات في ملف الغرفة وتحديث أرقام صفوف التقدّم المحفوظ، مع إمكانية التراجع
 async function saveAddItems() {
   if (!adding || adding.saving) return;
@@ -956,35 +1009,12 @@ async function saveAddItems() {
   addSaveBtn.textContent = fix('جاري الحفظ…');
   $('#add-save-msg').hidden = true;
   try {
-    const old = await loadSession(a.room.id);
-    if (!old) throw new UserError('لم أجد ملف الغرفة');
-    const { buffer, rowMap } = await addItems(old, a.pending);
-    const table = await readTable(buffer.slice(0), old.sheetName);
-    const move = (r) => rowMap.get(Number(r)) ?? Number(r);
-    const session = {
-      ...old,
-      fileBuffer: buffer,
-      total: countCoded(table, old.qrCol),
-      matchedRows: old.matchedRows.map(move),
-      matchedTimes: Object.fromEntries(Object.entries(old.matchedTimes || {}).map(([r, t]) => [move(r), t])),
-      history: old.history.map((h) => (h.row !== undefined ? { ...h, row: move(h.row) } : h)),
-      editedAt: Date.now(),
-    };
-    await startSession(a.room.id, session);
-    const forget = () => {
-      if (state.key === a.room.id) { state.session = state.table = state.index = state.rows = null; files = {}; }
-    };
-    forget();
-    refreshDeptFile(a.dept);
     const n = a.pending.length;
-    a.saving = false;
-    exitAdd();
-    showUndo(`تم حفظ ${n === 1 ? 'ايتم جديد' : `${n} ايتمات جديدة`} في ملف غرفة "${a.room.name}"`, async () => {
-      await startSession(a.room.id, old);
-      forget();
-      refreshDeptFile(a.dept);
-      if (current === 'rooms') renderRooms();
-    });
+    await rewriteRoomFile(a, (old) => addItems(old, a.pending),
+      `تم حفظ ${n === 1 ? 'ايتم جديد' : `${n} ايتمات جديدة`} في ملف غرفة "${a.room.name}"`, () => {
+        a.saving = false;
+        exitAdd();
+      });
   } catch (err) {
     console.error(err);
     $('#add-save-msg').textContent = fix(err instanceof UserError ? err.message : 'تعذّر حفظ الايتمات في الملف');
@@ -993,6 +1023,197 @@ async function saveAddItems() {
     a.saving = false;
     addSaveBtn.disabled = false;
     addSaveBtn.innerHTML = '<span aria-hidden="true">💾</span> حفظ وخروج';
+  }
+}
+
+/* ===== حذف ايتمات من ملف الغرفة (من زر القلم) =====
+   التحديد بطريقتين: كتابة الرمز و/أو الاسم (يُحدَّد الايتم المطابق في الملف)، أو النقر على الايتم في قائمة الملف.
+   الحذف بعد رسالة تأكيد فيها قائمة الايتمات المحددة، مع شريط تراجع 5 ثوانٍ. */
+const delScreen = $('#screen-del');
+const delBtn = $('#btn-del');
+const DEL_LIMIT = 500;            // أقصى عدد صفوف معروضة في القائمة (للسرعة)
+// { dept, room, items: [{row, seq, code, name, key}], byRow: Map, matched: Set, sel: Set(row), saving }
+let deleting = null;
+
+async function startDelItems(dept, room) {
+  const msg = $('#rooms-message');
+  try {
+    showMessage('جاري فتح ملف الغرفة…', false, msg);
+    const session = await loadSession(room.id);
+    if (!session) throw new UserError('لا يوجد ملف لهذه الغرفة');
+    const table = await readTable(session.fileBuffer.slice(0), session.sheetName);
+    const items = table.rows
+      .filter((r) => r.cells[session.qrCol] || r.cells[session.nameCol])
+      .map((r, i) => {
+        const code = extractCode(r.cells[session.qrCol]);
+        const name = r.cells[session.nameCol] || '';
+        return { row: r.row, seq: i + 1, code, name, key: searchKey(`${code} ${name}`) };
+      });
+    deleting = {
+      dept, room, items,
+      byRow: new Map(items.map((it) => [it.row, it])),
+      matched: new Set(session.matchedRows),
+      sel: new Set(),
+      saving: false,
+    };
+    showMessage('', false, msg);
+    $('#del-subtitle').textContent = fix(`${room.name} · ${session.fileName}`);
+    $('#del-code').value = $('#del-name').value = $('#del-search').value = '';
+    $('#del-find-msg').hidden = true;
+    show('del');
+    setDelMode('find');
+    renderDelSel();
+  } catch (err) {
+    console.error(err);
+    showMessage(err instanceof UserError ? err.message : MSG.broken, true, msg);
+  }
+}
+
+function setDelMode(mode) {
+  delScreen.dataset.mode = mode;
+  $$('[data-del-mode]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.delMode === mode)));
+  if (mode === 'list') renderDelAll();
+}
+
+function delRow(it, seqText = it.seq) {
+  const tr = document.createElement('tr');
+  tr.dataset.row = it.row;
+  tr.classList.toggle('sel', deleting.sel.has(it.row));
+  for (const [text, cls] of [[seqText, 'seq'], [it.code], [it.name]]) {
+    const td = document.createElement('td');
+    if (cls) td.className = cls;
+    td.textContent = fix(text);
+    tr.append(td);
+  }
+  return tr;
+}
+
+// قائمة كل ايتمات الملف (مع البحث)
+function renderDelAll() {
+  const words = searchKey($('#del-search').value).split(' ').filter(Boolean);
+  const list = words.length ? deleting.items.filter((it) => words.every((w) => it.key.includes(w))) : deleting.items;
+  const tbody = $('#del-all');
+  tbody.textContent = '';
+  list.slice(0, DEL_LIMIT).forEach((it) => tbody.append(delRow(it)));
+  const more = $('#del-more');
+  more.hidden = list.length <= DEL_LIMIT && list.length > 0;
+  more.textContent = fix(list.length ? `و ${list.length - DEL_LIMIT} ايتم آخر، استخدم البحث` : 'لا توجد نتائج');
+}
+
+// الايتمات المحددة + نص زر الحذف
+function renderDelSel() {
+  const sel = [...deleting.sel].map((r) => deleting.byRow.get(r)).sort((a, b) => a.seq - b.seq);
+  const tbody = $('#del-sel');
+  tbody.textContent = '';
+  sel.forEach((it) => tbody.append(delRow(it)));
+  $('#del-sel-title').hidden = $('#del-sel-box').hidden = !sel.length;
+  delBtn.disabled = !sel.length;
+  $('#btn-del-text').textContent = fix(sel.length ? `حذف المحدد (${sel.length})` : 'حذف المحدد');
+}
+
+function toggleDel(row) {
+  if (!deleting || deleting.saving || !deleting.byRow.has(row)) return;
+  if (deleting.sel.has(row)) deleting.sel.delete(row);
+  else deleting.sel.add(row);
+  renderDelSel();
+}
+
+// النقر على صف في أي من الجدولين يحدده أو يلغي تحديده
+for (const id of ['#del-all', '#del-sel']) {
+  $(id).addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-row]');
+    if (!tr) return;
+    const row = Number(tr.dataset.row);
+    toggleDel(row);
+    if (id === '#del-all') tr.classList.toggle('sel', deleting.sel.has(row));
+  });
+}
+
+$$('[data-del-mode]').forEach((t) => t.addEventListener('click', () => setDelMode(t.dataset.delMode)));
+$('#del-search').addEventListener('input', () => deleting && renderDelAll());
+
+function delFindMessage(text, kind) {
+  const m = $('#del-find-msg');
+  m.textContent = fix(text);
+  m.hidden = !text;
+  m.classList.toggle('error', kind === 'error');
+  m.classList.toggle('success', kind === 'success');
+}
+
+// كتابة الرمز و/أو الاسم: إذا وُجد الايتم في الملف يُحدَّد
+$('#del-find-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!deleting || deleting.saving) return;
+  const code = extractCode($('#del-code').value).toLowerCase();
+  const name = searchKey($('#del-name').value);
+  if (!code && !name) return delFindMessage('اكتب الرمز أو الاسم أو كليهما', 'error');
+
+  const codeOk = (it) => !code || it.code.toLowerCase() === code;
+  const nameOk = (it) => !name || searchKey(it.name) === name;
+  const found = deleting.items.filter((it) => codeOk(it) && nameOk(it));
+  if (!found.length) {
+    // توضيح سبب عدم المطابقة عند كتابة الاثنين
+    const byCode = code && name ? deleting.items.filter(codeOk) : [];
+    if (byCode.length) {
+      return delFindMessage(`الرمز موجود لكن باسم: ${[...new Set(byCode.map((it) => it.name || 'بدون اسم'))].join('، ')}`, 'error');
+    }
+    const byName = code && name ? deleting.items.filter(nameOk) : [];
+    if (byName.length) {
+      return delFindMessage(`الاسم موجود لكن برمز: ${byName.map((it) => it.code || 'بدون رمز').join('، ')}`, 'error');
+    }
+    return delFindMessage('لم أجد ايتم مطابق في ملف الغرفة', 'error');
+  }
+  const fresh = found.filter((it) => !deleting.sel.has(it.row));
+  if (!fresh.length) return delFindMessage('الايتم محدد مسبقاً', 'error');
+  fresh.forEach((it) => deleting.sel.add(it.row));
+  renderDelSel();
+  delFindMessage(fresh.length === 1
+    ? `تم تحديد: ${fresh[0].name || 'بدون اسم'} (${fresh[0].code || 'بدون رمز'})`
+    : `تم تحديد ${fresh.length} ايتمات مطابقة`, 'success');
+  $('#del-code').value = $('#del-name').value = '';
+  document.activeElement?.blur?.();
+});
+
+function exitDel() {
+  deleting = null;
+  show('rooms');
+  renderRooms();
+}
+
+async function delBack() {
+  if (!deleting || deleting.saving) return;
+  if (deleting.sel.size && !(await askConfirm('سيتم الخروج بدون حذف الايتمات المحددة'))) return;
+  exitDel();
+}
+
+// تأكيد الحذف مع قائمة الايتمات المحددة، ثم الحذف من الملف
+async function confirmDel() {
+  if (!deleting || deleting.saving || !deleting.sel.size) return;
+  const d = deleting;
+  const sel = [...d.sel].map((r) => d.byRow.get(r)).sort((a, b) => a.seq - b.seq);
+  const n = sel.length;
+  const scanned = sel.filter((it) => d.matched.has(it.row)).length;
+  const text = `هل تريد حذف ${n === 1 ? 'هذا الايتم' : `هذه الايتمات (${n})`} من ملف غرفة "${d.room.name}"؟`
+    + (scanned ? ` ${scanned === 1 ? 'ايتم واحد منها ممسوح' : `${scanned} منها ممسوحة`} وسيُحذف من التقدّم أيضاً.` : '');
+  if (!(await askConfirm(text, sel)) || deleting !== d) return;
+
+  d.saving = true;
+  delBtn.disabled = true;
+  $('#btn-del-text').textContent = fix('جاري الحذف…');
+  try {
+    await rewriteRoomFile(d, (old) => deleteItems(old, sel.map((it) => it.row)),
+      `تم حذف ${n === 1 ? 'ايتم' : `${n} ايتمات`} من ملف غرفة "${d.room.name}"`, () => {
+        d.saving = false;
+        exitDel();
+      });
+  } catch (err) {
+    console.error(err);
+    d.saving = false;
+    if (deleting === d) {
+      renderDelSel();
+      delFindMessage(err instanceof UserError ? err.message : 'تعذّر حذف الايتمات من الملف', 'error');
+      setDelMode('find');
+    }
   }
 }
 
@@ -1900,7 +2121,7 @@ function backToScan() {
 
 /* ===== تبويبات النتائج ===== */
 function selectTab(name) {
-  $$('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+  $$('.tab[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
   $$('[data-list]').forEach((l) => { l.hidden = l.dataset.list !== name; });
 }
 
@@ -1943,6 +2164,8 @@ const actions = {
   'add-place-sorted': () => addPlace('sorted'),
   'add-another': addAnother,
   'add-save': saveAddItems,
+  'del-back': delBack,
+  'del-confirm': confirmDel,
 };
 
 document.addEventListener('click', (e) => {
@@ -1979,6 +2202,7 @@ function goBack() {
     results: () => openHome(),
     match: () => show('results'),
     add: addBack,
+    del: delBack,
   };
   (back[current] || (() => show('mode')))();
 }
