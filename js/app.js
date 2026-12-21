@@ -61,6 +61,7 @@ function show(name) {
   closePopup();
   closeRoomMenu();
   closeShareMenu();
+  closeNameDialog();
   closeConfirm(false);
   if (name !== 'depts') deptSel.clear();
   if (name !== 'rooms') roomSel.clear();
@@ -101,6 +102,7 @@ window.addEventListener('popstate', () => {
   if (confirmDone) { closeConfirm(false); return syncHistory(); }   // الرجوع = تراجع
   if (!roomMenu.hidden) { closeRoomMenu(); return syncHistory(); }
   if (!shareMenu.hidden) { closeShareMenu(); return syncHistory(); }
+  if (!nameDialog.hidden) { closeNameDialog(); return syncHistory(); }
   if (selectionOf()?.size) { selectionOf().clear(); return syncHistory(); }   // الرجوع يلغي التحديد
   if (popupKind) { closePopup(); return syncHistory(); }   // الرجوع يغلق القائمة المنبثقة أولاً
   goBack();
@@ -648,7 +650,7 @@ function renderDepts() {
   const ul = $('#dept-list');
   deptSearch.hidden = !tree.depts.length;
   if (!tree.depts.length) {
-    ul.replaceChildren(emptyItem('لا توجد دوائر بعد، أضف دائرة من الأسفل'));
+    ul.replaceChildren(emptyItem('لا توجد دوائر بعد، اضغط + لإضافة دائرة'));
     return deptSel.attach([]);
   }
 
@@ -732,9 +734,10 @@ const filesText = (n) => (n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' :
  * تحديد ومشاركة لقائمة واحدة (الدوائر أو الغرف).
  * root: شاشة القائمة، word: (n) => نص العدد، what: (items) => وصف المحدد، build: (items, withProgress, onStep) => ملف
  */
-function selectable({ root, list, form, word, what, build, empty }) {
+function selectable({ root, list, word, what, build, empty }) {
   const ids = new Set();
   const bar = $('.select-bar', root);
+  const fab = $('.fab', root);   // زر الإضافة يختفي أثناء التحديد
   const btn = $('.share-btn', bar);
   const label = $('.share-text', btn);
   const msgEl = $('.share-message', root);
@@ -767,7 +770,7 @@ function selectable({ root, list, form, word, what, build, empty }) {
       else b.removeAttribute('aria-pressed');
     });
     bar.hidden = !n;
-    form.hidden = !!n;
+    fab.hidden = !!n;
     hint.hidden = !!n || !all.length;
     $('.select-count', bar).textContent = fix(word(n));
   }
@@ -853,7 +856,6 @@ function selectable({ root, list, form, word, what, build, empty }) {
 const deptSel = selectable({
   root: $('#screen-depts'),
   list: $('#dept-list'),
-  form: $('#dept-form'),
   word: (n) => (n === 1 ? 'دائرة واحدة محددة' : `${n} دوائر محددة`),
   what: (depts) => `${depts.length === 1 ? `دائرة "${depts[0].name}"` : `${depts.length} دوائر`}`
     + ` · ${depts.reduce((n, d) => n + d.rooms.length, 0)} غرفة`,
@@ -866,7 +868,6 @@ const deptSel = selectable({
 const roomSel = selectable({
   root: $('#screen-rooms'),
   list: $('#room-list'),
-  form: $('#room-form'),
   word: (n) => (n === 1 ? 'غرفة واحدة محددة' : `${n} غرف محددة`),
   what: (rooms) => (rooms.length === 1 ? `غرفة "${rooms[0].name}"` : `${rooms.length} غرف`),
   build: (rooms, withProgress, onStep) => buildShareFile(
@@ -906,7 +907,7 @@ function renderRooms() {
   const ul = $('#room-list');
   roomSearch.hidden = !dept.rooms.length;
   if (!dept.rooms.length) {
-    ul.replaceChildren(emptyItem('لا توجد غرف بعد، أضف غرفة من الأسفل'));
+    ul.replaceChildren(emptyItem('لا توجد غرف بعد، اضغط + لإضافة غرفة'));
     return roomSel.attach([]);
   }
 
@@ -1576,27 +1577,60 @@ for (const input of [$('#folder-input'), $('#files-input')]) {
   });
 }
 
-function addFromForm(form, input, add) {
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const name = input.value.trim();
-    if (!name) return;
-    input.value = '';
-    add(name);
-    await persistTree();
+/* ===== إضافة دائرة أو غرفة: زر + عائم يفتح نافذة لإدخال الاسم ===== */
+const nameDialog = $('#name-dialog');
+const nameInput = $('#name-input');
+let nameAdd = null;   // ما يُنفَّذ بالاسم عند الإضافة
+
+function askNewName(title, placeholder, add) {
+  nameAdd = add;
+  $('#name-title').textContent = title;
+  nameInput.placeholder = placeholder;
+  nameInput.value = '';
+  nameDialog.hidden = false;
+  document.body.classList.add('popup-open');
+  nameInput.focus();   // داخل الضغطة نفسها حتى تظهر لوحة المفاتيح في الآيفون
+}
+
+function closeNameDialog() {
+  if (nameDialog.hidden) return;
+  nameDialog.hidden = true;
+  nameAdd = null;
+  nameInput.blur();
+  if (!popupKind && !confirmDone) document.body.classList.remove('popup-open');
+}
+
+nameDialog.addEventListener('click', (e) => {
+  if (e.target.closest('[data-name="close"]')) closeNameDialog();
+});
+
+$('#name-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = nameInput.value.trim();
+  if (!name || !nameAdd) return;
+  const add = nameAdd;
+  closeNameDialog();
+  add(name);
+  await persistTree();
+});
+
+function addDept() {
+  askNewName('دائرة جديدة', 'اسم الدائرة', (name) => {
+    tree.depts.push({ id: newId(), name, rooms: [] });
+    sortByName(tree.depts);
+    renderDepts();
   });
 }
 
-addFromForm($('#dept-form'), $('#dept-name'), (name) => {
-  tree.depts.push({ id: newId(), name, rooms: [] });
-  sortByName(tree.depts);
-  renderDepts();
-});
-addFromForm($('#room-form'), $('#room-name'), (name) => {
-  ctx.dept.rooms.push({ id: newId(), name });
-  sortByName(ctx.dept.rooms);
-  renderRooms();
-});
+function addRoom() {
+  const dept = ctx.dept;
+  if (!dept) return;
+  askNewName('غرفة جديدة', 'اسم الغرفة', (name) => {
+    dept.rooms.push({ id: newId(), name });
+    sortByName(dept.rooms);
+    if (current === 'rooms' && ctx.dept === dept) renderRooms();
+  });
+}
 
 /* ===== شاشة المسح ===== */
 const video = $('#video');
@@ -2526,6 +2560,8 @@ const actions = {
   'mode-depts': openDepts,
   'mode-free': enterFree,
   backup,
+  'add-dept': addDept,
+  'add-room': addRoom,
   'select-cancel': () => selectionOf()?.clear(),
   'share-selected': () => selectionOf()?.share(),
   'free-back': () => show('mode'),

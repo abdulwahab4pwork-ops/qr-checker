@@ -55,6 +55,7 @@
     <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 6v8M12 18h.01"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   </svg>
@@ -135,20 +136,17 @@
       <ul class="folders" id="dept-list"></ul>
     </main>
 
-    <footer class="actions">
-      <form class="add-form" id="dept-form">
-        <input type="text" id="dept-name" placeholder="اسم الدائرة الجديدة" autocomplete="off" required>
-        <button class="btn btn-primary" type="submit">إضافة دائرة</button>
-      </form>
-      <!-- يظهر بدل نموذج الإضافة عند تحديد دوائر بالضغط المطوّل -->
-      <div class="select-bar" hidden>
-        <button type="button" class="icon-btn" data-action="select-cancel" aria-label="إلغاء التحديد"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
-        <span class="select-count" aria-live="polite"></span>
-        <button type="button" class="btn btn-primary share-btn" data-action="share-selected">
-          <svg class="ic" aria-hidden="true"><use href="#i-share"/></svg> <span class="share-text">مشاركة</span>
-        </button>
-      </div>
+    <!-- يظهر عند تحديد دوائر بالضغط المطوّل، ويبقى في أسفل الشاشة -->
+    <footer class="actions select-bar" hidden>
+      <button type="button" class="icon-btn" data-action="select-cancel" aria-label="إلغاء التحديد"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <span class="select-count" aria-live="polite"></span>
+      <button type="button" class="btn btn-primary share-btn" data-action="share-selected">
+        <svg class="ic" aria-hidden="true"><use href="#i-share"/></svg> <span class="share-text">مشاركة</span>
+      </button>
     </footer>
+
+    <!-- زر الإضافة العائم (أسفل اليسار) -->
+    <button type="button" class="fab" data-action="add-dept" aria-label="إضافة دائرة"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
   </section>
 
   <!-- ========== غرف الدائرة ========== -->
@@ -182,20 +180,17 @@
       <ul class="folders" id="room-list"></ul>
     </main>
 
-    <footer class="actions">
-      <form class="add-form" id="room-form">
-        <input type="text" id="room-name" placeholder="اسم الغرفة الجديدة" autocomplete="off" required>
-        <button class="btn btn-primary" type="submit">إضافة غرفة</button>
-      </form>
-      <!-- يظهر بدل نموذج الإضافة عند تحديد غرف بالضغط المطوّل -->
-      <div class="select-bar" hidden>
-        <button type="button" class="icon-btn" data-action="select-cancel" aria-label="إلغاء التحديد"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
-        <span class="select-count" aria-live="polite"></span>
-        <button type="button" class="btn btn-primary share-btn" data-action="share-selected">
-          <svg class="ic" aria-hidden="true"><use href="#i-share"/></svg> <span class="share-text">مشاركة</span>
-        </button>
-      </div>
+    <!-- يظهر عند تحديد غرف بالضغط المطوّل، ويبقى في أسفل الشاشة -->
+    <footer class="actions select-bar" hidden>
+      <button type="button" class="icon-btn" data-action="select-cancel" aria-label="إلغاء التحديد"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <span class="select-count" aria-live="polite"></span>
+      <button type="button" class="btn btn-primary share-btn" data-action="share-selected">
+        <svg class="ic" aria-hidden="true"><use href="#i-share"/></svg> <span class="share-text">مشاركة</span>
+      </button>
     </footer>
+
+    <!-- زر الإضافة العائم (أسفل اليسار) -->
+    <button type="button" class="fab" data-action="add-room" aria-label="إضافة غرفة"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
   </section>
 
   <!-- ========== الشاشة الرئيسية (ملف واحد، أو ملف الغرفة) ========== -->
@@ -529,6 +524,19 @@
       </button>
       <button type="button" class="btn btn-ghost" data-menu="close">إلغاء</button>
     </div>
+  </div>
+
+  <!-- ========== إضافة دائرة أو غرفة: إدخال الاسم ========== -->
+  <div class="popup" id="name-dialog" hidden>
+    <div class="popup-backdrop" data-name="close"></div>
+    <form class="popup-box menu-box" id="name-form" role="dialog" aria-modal="true" aria-labelledby="name-title">
+      <h2 class="popup-title" id="name-title"></h2>
+      <input type="text" class="name-input" id="name-input" autocomplete="off" enterkeyhint="done" required aria-labelledby="name-title">
+      <div class="actions-row">
+        <button type="button" class="btn btn-secondary" data-name="close">إلغاء</button>
+        <button type="submit" class="btn btn-primary">إضافة</button>
+      </div>
+    </form>
   </div>
 
   <!-- ========== مشاركة الدوائر المحددة: اختيار نوع الملفات ========== -->

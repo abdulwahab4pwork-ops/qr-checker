@@ -587,8 +587,8 @@ button.counter:active { opacity: 0.7; }
   font: inherit;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
-.search-input:focus, .add-form input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--primary-soft); }
-.search-input::placeholder, .add-form input::placeholder { color: var(--text-soft); opacity: 0.8; }
+.search-input:focus, .name-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--primary-soft); }
+.search-input::placeholder, .name-input::placeholder { color: var(--text-soft); opacity: 0.8; }
 #sheet-remaining td { white-space: normal; overflow-wrap: anywhere; }
 #sheet-remaining td.seq { white-space: nowrap; }
 /* جدول "في غرف أخرى": الاسم والغرفة الطويلة تنزل لسطر جديد */
@@ -774,8 +774,7 @@ button.counter:active { opacity: 0.7; }
 .btn:has(+ input[type="file"]:focus-visible) { outline: 3px solid var(--primary); outline-offset: 2px; }
 #rooms-message { white-space: pre-line; overflow-wrap: anywhere; }
 
-.add-form { display: flex; gap: 8px; }
-.add-form input {
+.name-input {
   flex: 1;
   min-width: 0;
   min-height: 52px;
@@ -784,7 +783,6 @@ button.counter:active { opacity: 0.7; }
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
-.add-form .btn { width: auto; flex: none; }
 
 /* ===== قائمة مواد الغرفة في شاشة المسح ===== */
 .list-toggle { min-height: 44px; padding-block: 6px; font-size: 15px; }
@@ -978,17 +976,17 @@ body::before {
 
 /* الأسطح الزجاجية */
 .card, .choice, .folder, .list, .scan-list, .tabs, .last-scan, .counter,
-.search-input, .add-form input, .btn-secondary, .btn-file, .icon-btn, .stat,
+.search-input, .name-input, .btn-secondary, .btn-file, .icon-btn, .stat,
 .result[data-status="idle"], .result[data-status="info"] {
   background: var(--glass);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-edge), var(--shadow);
 }
-.icon-btn, .btn-secondary, .search-input, .add-form input { background: var(--glass-tint); }
+.icon-btn, .btn-secondary, .search-input, .name-input { background: var(--glass-tint); }
 .btn-file { border: 2px dashed var(--accent); }
 .tabs { box-shadow: var(--glass-edge); }
 .field select { background: var(--glass-tint); border: 1px solid var(--glass-border); }
-.search-input:focus, .add-form input:focus { background: var(--glass-strong); border-color: var(--accent); }
+.search-input:focus, .name-input:focus { background: var(--glass-strong); border-color: var(--accent); }
 
 /* حالات ملونة: زجاج ملوّن بلون الحالة */
 .last-scan { border-inline-start: 4px solid var(--status, var(--glass-border)); }
@@ -1166,10 +1164,49 @@ body::before {
   .folder.selected { animation: none; }
 }
 
-.select-bar { display: flex; align-items: center; gap: 8px; }
+/* شريط التحديد يبقى ظاهراً في أسفل الشاشة مهما طالت القائمة */
+.select-bar {
+  display: flex; flex-direction: row; align-items: center; gap: 8px;
+  position: sticky; z-index: 30;
+  bottom: calc(env(safe-area-inset-bottom) + 8px);
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
 .select-bar .select-count { flex: 1; min-width: 0; font-weight: 700; }
 .select-bar .btn { width: auto; flex: none; gap: 6px; }
-.select-bar[hidden], .add-form[hidden] { display: none; }
+.select-bar[hidden], .fab[hidden] { display: none; }
 
 .share-choice { flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .share-choice small { color: var(--text-soft); font-size: 13px; font-weight: 400; line-height: 1.4; }
+
+/* ===== زر الإضافة العائم (+) أسفل اليسار ===== */
+.fab {
+  position: fixed;
+  z-index: 30;
+  /* داخل عمود التطبيق (أقصى عرض 560px) حتى في الشاشات العريضة */
+  left: max(calc(env(safe-area-inset-left) + 20px), calc(50% - 280px + 20px));
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  display: grid; place-items: center;
+  width: 60px; height: 60px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 50%;
+  background: var(--primary-glass, var(--primary));
+  color: var(--on-primary);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 10px 24px -8px var(--primary), var(--shadow-lg);
+  cursor: pointer;
+  transition: transform 0.12s, bottom 0.2s ease;
+}
+.fab .ic { width: 28px; height: 28px; stroke-width: 2.4; }
+.fab:active { transform: scale(0.92); }
+/* لا يغطي شريط التراجع عن الحذف */
+body:has(#undo-toast:not([hidden])) .fab { bottom: calc(env(safe-area-inset-bottom) + 84px); }
+/* مسافة في آخر القائمة حتى لا يغطي الزر آخر عنصر */
+#screen-depts .content, #screen-rooms .content { padding-bottom: 72px; }
+
+/* نافذة إدخال اسم الدائرة/الغرفة الجديدة */
+#name-form .name-input { flex: none; width: 100%; text-align: start; }
+#name-form .actions-row { display: flex; gap: 12px; }
+#name-form .actions-row .btn { flex: 1; }
