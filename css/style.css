@@ -1210,3 +1210,7 @@ body:has(#undo-toast:not([hidden])) .fab { bottom: calc(env(safe-area-inset-bott
 #name-form .name-input { flex: none; width: 100%; text-align: start; }
 #name-form .actions-row { display: flex; gap: 12px; }
 #name-form .actions-row .btn { flex: 1; }
+
+/* زر بسطرين: الجملة الرئيسية وتحتها شرح صغير */
+.btn-two-line { flex-direction: column; gap: 2px; text-align: center; }
+.btn-two-line small { color: var(--text-soft); font-size: 13px; font-weight: 400; line-height: 1.4; }
