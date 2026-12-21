@@ -1,5 +1,5 @@
 // غيّر رقم الإصدار عند أي تعديل في الملفات حتى يُحدَّث الكاش عند المستخدمين
-const CACHE = 'qr-checker-v57';
+const CACHE = 'qr-checker-v58';
 
 // كل ملفات التطبيق (مسارات نسبية لتعمل على أي استضافة أو مجلد فرعي)
 const FILES = [
@@ -13,6 +13,7 @@ const FILES = [
   './js/dept.js',
   './js/feedback.js',
   './js/backup.js',
+  './js/share.js',
   './vendor/exceljs.min.js',
   './vendor/jsQR.js',
   './vendor/zxing/zxing-reader.js',

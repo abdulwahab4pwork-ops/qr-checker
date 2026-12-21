@@ -1129,3 +1129,47 @@ body::before {
 }
 .confirm-list td { white-space: normal; overflow-wrap: anywhere; }
 .confirm-list td.seq { white-space: nowrap; }
+
+/* ===== تحديد الدوائر بالضغط المطوّل (للمشاركة) ===== */
+#dept-list .folder-open {
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;               /* iOS: لا قائمة نسخ عند الضغط المطوّل */
+}
+.folder { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background-color 0.18s ease; }
+.folders.selecting .folder-tool { display: none; }
+.folders.selecting .folder-open { padding-inline-end: var(--gap); }
+.folder.selected {
+  transform: scale(1.03);
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 2px var(--primary), var(--shadow-lg);
+  animation: folder-pop 0.28s ease;
+  position: relative; z-index: 1;
+}
+.folder.selected .folder-icon { background: var(--primary); color: var(--on-primary); }
+/* علامة صح بدل أيقونة المجلد في الدائرة المحددة */
+.folder.selected .folder-icon .ic { display: none; }
+.folder.selected .folder-icon::after {
+  content: '';
+  width: 14px; height: 8px;
+  border: solid currentColor;
+  border-width: 0 0 3px 3px;
+  transform: translateY(-2px) rotate(-45deg);
+}
+@keyframes folder-pop {
+  0%   { transform: scale(1); }
+  60%  { transform: scale(1.06); }
+  100% { transform: scale(1.03); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folder { transition: none; }
+  .folder.selected { animation: none; }
+}
+
+.select-bar { display: flex; align-items: center; gap: 8px; }
+.select-bar .select-count { flex: 1; min-width: 0; font-weight: 700; }
+.select-bar .btn { width: auto; flex: none; gap: 6px; }
+.select-bar[hidden], #dept-form[hidden] { display: none; }
+
+.share-choice { flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.share-choice small { color: var(--text-soft); font-size: 13px; font-weight: 400; line-height: 1.4; }

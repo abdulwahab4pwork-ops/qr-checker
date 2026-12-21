@@ -55,6 +55,7 @@
     <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 6v8M12 18h.01"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   </svg>
 
@@ -129,6 +130,8 @@
     <main class="content">
       <input type="search" class="search-input" id="dept-search" placeholder="ابحث عن دائرة" aria-label="بحث في الدوائر"
              autocomplete="off" enterkeyhint="search">
+      <p class="hint" id="dept-hint" hidden>اضغط مطولاً على دائرة لتحديدها ومشاركة ملفاتها</p>
+      <p class="message" id="depts-message" role="status" hidden></p>
       <ul class="folders" id="dept-list"></ul>
     </main>
 
@@ -137,6 +140,14 @@
         <input type="text" id="dept-name" placeholder="اسم الدائرة الجديدة" autocomplete="off" required>
         <button class="btn btn-primary" type="submit">إضافة دائرة</button>
       </form>
+      <!-- يظهر بدل نموذج الإضافة عند تحديد دوائر بالضغط المطوّل -->
+      <div class="select-bar" id="select-bar" hidden>
+        <button type="button" class="icon-btn" data-action="select-cancel" aria-label="إلغاء التحديد"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+        <span class="select-count" id="select-count" aria-live="polite"></span>
+        <button type="button" class="btn btn-primary" id="btn-share-depts" data-action="share-depts">
+          <svg class="ic" aria-hidden="true"><use href="#i-share"/></svg> <span id="btn-share-text">مشاركة</span>
+        </button>
+      </div>
     </footer>
   </section>
 
@@ -507,6 +518,24 @@
         <svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> حذف عناصر من الملف
       </button>
       <button type="button" class="btn btn-ghost" data-menu="close">إلغاء</button>
+    </div>
+  </div>
+
+  <!-- ========== مشاركة الدوائر المحددة: اختيار نوع الملفات ========== -->
+  <div class="popup" id="share-menu" hidden>
+    <div class="popup-backdrop" data-share="close"></div>
+    <div class="popup-box menu-box" role="dialog" aria-modal="true" aria-labelledby="share-menu-title">
+      <h2 class="popup-title" id="share-menu-title">مشاركة الملفات</h2>
+      <p class="hint" id="share-menu-hint"></p>
+      <button type="button" class="btn btn-secondary share-choice" data-share="progress">
+        <strong>بالتقدم الحالي</strong>
+        <small>الملفات مع تعليم الممسوح وتاريخ ووقت المسح، وملف غير المطابق</small>
+      </button>
+      <button type="button" class="btn btn-secondary share-choice" data-share="original">
+        <strong>الملفات الأصلية</strong>
+        <small>ملف كل غرفة كما هو بدون أي تعليم أو إضافة</small>
+      </button>
+      <button type="button" class="btn btn-ghost" data-share="close">إلغاء</button>
     </div>
   </div>
 

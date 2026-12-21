@@ -13,6 +13,7 @@ import { loadOtherRooms, refreshDeptFile, removeDeptFile, roomsText } from './de
 import {
   buildBackup, readBackup, restoreBackup, backupFileName, currentSummary, summaryText, isEmpty, BACKUP_MIME,
 } from './backup.js';
+import { buildDeptsZip } from './share.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -59,7 +60,9 @@ let backupReady = null;   // نسخة احتياطية مجهّزة تنتظر �
 function show(name) {
   closePopup();
   closeRoomMenu();
+  closeShareMenu();
   closeConfirm(false);
+  if (name !== 'depts') clearDeptSelection();
   // مغادرة شاشة المسح تعني إيقاف الكاميرا
   if (current === 'scan' && name !== 'scan') { stopCamera(); torchWanted = false; }
   if (current === 'add' && name !== 'add') stopCamera();
@@ -96,6 +99,8 @@ window.addEventListener('popstate', () => {
   if (importing || adding?.saving || deleting?.saving) return syncHistory();   // لا نغادر أثناء إضافة الغرف أو حفظ العناصر
   if (confirmDone) { closeConfirm(false); return syncHistory(); }   // الرجوع = تراجع
   if (!roomMenu.hidden) { closeRoomMenu(); return syncHistory(); }
+  if (!shareMenu.hidden) { closeShareMenu(); return syncHistory(); }
+  if (current === 'depts' && selectedDepts.size) { clearDeptSelection(); return syncHistory(); }   // الرجوع يلغي التحديد
   if (popupKind) { closePopup(); return syncHistory(); }   // الرجوع يغلق القائمة المنبثقة أولاً
   goBack();
 });
@@ -630,7 +635,10 @@ async function openDepts() {
   } catch (err) {
     console.warn('IndexedDB:', err);
   }
-  if (current === 'mode') deptSearch.value = '';   // نحتفظ بالبحث عند الرجوع من الغرف
+  if (current === 'mode') {   // نحتفظ بالبحث عند الرجوع من الغرف
+    deptSearch.value = '';
+    deptsMessage('');
+  }
   renderDepts();
   show('depts');
 }
@@ -642,7 +650,7 @@ function renderDepts() {
 
   ul.replaceChildren(...tree.depts.map((d) => folderItem(
     'folder', d.name, `${d.rooms.length} غرفة`,
-    () => openRooms(d),
+    () => (selectedDepts.size ? toggleDept(d.id) : openRooms(d)),
     async () => {
       const name = askName('اسم الدائرة', d.name);
       if (!name) return;
@@ -672,8 +680,168 @@ function renderDepts() {
       });
     },
   )));
+  // الضغط المطوّل على الدائرة يحددها (للمشاركة)
+  $$('li.folder', ul).forEach((li, i) => {
+    li.dataset.id = tree.depts[i].id;
+    onLongPress($('.folder-open', li), () => toggleDept(li.dataset.id));
+  });
+  // دوائر حُذفت أو تغيّرت لم تعد في التحديد
+  for (const id of selectedDepts) if (!tree.depts.some((d) => d.id === id)) selectedDepts.delete(id);
+  syncDeptSelection();
   filterFolders(ul, deptSearch);
 }
+
+/* ===== تحديد الدوائر بالضغط المطوّل ومشاركة ملفاتها =====
+   الضغط المطوّل يحدد الدائرة (تنبثق قليلاً)، وبعدها الضغط العادي يحدد/يلغي تحديد دوائر أخرى.
+   زر المشاركة يسأل: بالتقدم الحالي أو الملفات الأصلية، ثم يجهّز ملف ZIP واحداً.
+   المشاركة بضغطتين (تجهيز ثم مشاركة) لأن iOS يرفض المشاركة إذا طال الانتظار بعد الضغطة. */
+const LONG_PRESS_MS = 450;
+const selectedDepts = new Set();   // معرّفات الدوائر المحددة
+const shareMenu = $('#share-menu');
+const shareBtn = $('#btn-share-depts');
+const shareText = $('#btn-share-text');
+let shareReady = null;   // { blob, name, files } ملف مجهّز ينتظر ضغطة المشاركة
+let shareBuild = 0;      // رقم آخر تجهيز (لتجاهل تجهيز أُلغي)
+let swallowClick = false;
+
+// ضغط مطوّل باللمس أو الفأرة؛ التحريك (تمرير القائمة) يلغيه
+function onLongPress(el, fn) {
+  let timer = null;
+  let start = null;
+  const stop = () => { clearTimeout(timer); timer = null; };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    swallowClick = false;
+    start = [e.clientX, e.clientY];
+    stop();
+    timer = setTimeout(() => {
+      timer = null;
+      swallowClick = true;   // الضغطة نفسها لا تفتح الدائرة عند رفع الإصبع
+      navigator.vibrate?.(25);
+      fn();
+    }, LONG_PRESS_MS);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (timer && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 10) stop();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => el.addEventListener(t, stop));
+  el.addEventListener('contextmenu', (e) => e.preventDefault());   // أندرويد: لا قائمة نسخ/فتح
+  el.addEventListener('click', (e) => {
+    if (!swallowClick) return;
+    swallowClick = false;
+    e.stopImmediatePropagation();
+  }, true);
+}
+
+function toggleDept(id) {
+  if (shareBtn.classList.contains('busy')) return;   // لا نغيّر التحديد أثناء التجهيز
+  if (selectedDepts.has(id)) selectedDepts.delete(id);
+  else selectedDepts.add(id);
+  resetShare(true);
+  syncDeptSelection();
+}
+
+function clearDeptSelection() {
+  if (!selectedDepts.size && !shareReady) return;
+  selectedDepts.clear();
+  shareBuild++;
+  shareBtn.classList.remove('busy');
+  resetShare(true);
+  syncDeptSelection();
+}
+
+// يحدّث شكل القائمة وشريط التحديد حسب selectedDepts
+function syncDeptSelection() {
+  const ul = $('#dept-list');
+  const n = selectedDepts.size;
+  ul.classList.toggle('selecting', n > 0);
+  $$('li.folder', ul).forEach((li) => {
+    const on = selectedDepts.has(li.dataset.id);
+    li.classList.toggle('selected', on);
+    const b = $('.folder-open', li);
+    if (n) b.setAttribute('aria-pressed', String(on));
+    else b.removeAttribute('aria-pressed');
+  });
+  $('#select-bar').hidden = !n;
+  $('#dept-form').hidden = !!n;
+  $('#dept-hint').hidden = !!n || !tree.depts.length;
+  $('#select-count').textContent = fix(n === 1 ? 'دائرة واحدة محددة' : `${n} دوائر محددة`);
+}
+
+function deptsMessage(text, kind = '') {
+  const el = $('#depts-message');
+  el.textContent = fix(text || '');
+  el.hidden = !text;
+  el.className = 'message' + (kind ? ' ' + kind : '');
+}
+
+function resetShare(clearMessage = false) {
+  shareReady = null;
+  shareText.textContent = 'مشاركة';
+  if (clearMessage) deptsMessage('');
+}
+
+function closeShareMenu() {
+  if (shareMenu.hidden) return;
+  shareMenu.hidden = true;
+  if (!popupKind && !confirmDone) document.body.classList.remove('popup-open');
+}
+
+async function shareDepts() {
+  if (!selectedDepts.size || shareBtn.classList.contains('busy')) return;
+
+  if (shareReady) {
+    const how = await shareOrDownload(shareReady.blob, shareReady.name, BACKUP_MIME);
+    if (how === 'cancelled') return;   // يبقى جاهزاً ليعيد المحاولة
+    clearDeptSelection();
+    deptsMessage(how === 'shared' ? 'تمت مشاركة الملفات' : 'تم تنزيل الملفات إلى مجلد التنزيلات', 'success');
+    return;
+  }
+
+  const depts = tree.depts.filter((d) => selectedDepts.has(d.id));
+  const rooms = depts.reduce((n, d) => n + d.rooms.length, 0);
+  $('#share-menu-hint').textContent = fix(`${depts.length === 1 ? `دائرة "${depts[0].name}"` : `${depts.length} دوائر`}`
+    + ` · ${rooms} غرفة. كيف تريد الملفات؟`);
+  shareMenu.hidden = false;
+  document.body.classList.add('popup-open');
+}
+
+shareMenu.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-share]');
+  if (!b) return;
+  closeShareMenu();
+  if (b.dataset.share === 'close') return;
+
+  const withProgress = b.dataset.share === 'progress';
+  const depts = tree.depts.filter((d) => selectedDepts.has(d.id));
+  if (!depts.length) return;
+  const token = ++shareBuild;
+  shareBtn.classList.add('busy');
+  shareText.textContent = 'جاري التجهيز…';
+  deptsMessage('');
+  try {
+    const out = await buildDeptsZip(depts, withProgress, (done, total) => {
+      if (token === shareBuild && total > 1) shareText.textContent = fix(`جاري التجهيز ${done}/${total}`);
+    });
+    if (token !== shareBuild) return;   // أُلغي التحديد أثناء التجهيز
+    if (!out) {
+      resetShare();
+      deptsMessage('لا توجد ملفات Excel في الدوائر المحددة', 'error');
+      return;
+    }
+    shareReady = out;
+    shareText.textContent = 'اضغط للمشاركة';
+    deptsMessage(`الملفات جاهزة (${out.files === 1 ? 'ملف واحد' : `${out.files} ${out.files <= 10 ? 'ملفات' : 'ملفاً'}`} · ${sizeText(out.blob.size)}) `
+      + (withProgress ? 'بالتقدم الحالي' : 'الأصلية بدون تعليم'), 'success');
+  } catch (err) {
+    console.error('مشاركة الدوائر:', err);
+    if (token !== shareBuild) return;
+    resetShare();
+    deptsMessage('تعذّر تجهيز الملفات، أعد المحاولة', 'error');
+  } finally {
+    if (token === shareBuild) shareBtn.classList.remove('busy');
+  }
+});
 
 function openRooms(dept) {
   ctx = { key: '', dept, room: null };
@@ -2305,6 +2473,8 @@ const actions = {
   'mode-depts': openDepts,
   'mode-free': enterFree,
   backup,
+  'select-cancel': clearDeptSelection,
+  'share-depts': shareDepts,
   'free-back': () => show('mode'),
   'copy-code': copyCode,
   'go-mode': () => show('mode'),

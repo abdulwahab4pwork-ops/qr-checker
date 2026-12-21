@@ -109,8 +109,8 @@ function dosTime(d = new Date()) {
   };
 }
 
-/** files: [[name, Uint8Array]] → Blob (أسماء UTF-8، بدون ضغط) */
-function zip(files) {
+/** files: [[name, Uint8Array]] → Blob (أسماء UTF-8، بدون ضغط). يُستخدم أيضاً في share.js */
+export function zip(files) {
   const { time, date } = dosTime();
   const parts = [];
   const central = [];
