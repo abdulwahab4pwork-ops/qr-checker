@@ -421,6 +421,7 @@ function openHome() {
   btnStart.disabled = true;
   btnStart.hidden = false;
   btnResume.hidden = btnRestart.hidden = true;
+  setFileLabel(false);
   btnDelete.hidden = true;
   showMessage('');
 
@@ -432,11 +433,19 @@ function openHome() {
   checkSaved();
 }
 
+// نص زر اختيار الملف: في غرفة لها ملف محفوظ يصبح استبدالاً له
+function setFileLabel(hasFile) {
+  $('#file-label-text').textContent = fix(hasFile && ctx.room
+    ? 'استبدال ملف الـ Excel الخاص بهذه الغرفة'
+    : 'اختيار ملف Excel');
+}
+
 // إظهار زر المتابعة إذا وُجدت جلسة محفوظة للسياق الحالي
 async function checkSaved() {
   const key = ctx.key;
   try {
     const saved = await peekSession(key);
+    if (saved && key === ctx.key) setFileLabel(true);
     if (saved?.imported && key === ctx.key) return await showImported(key);
     if (saved && key === ctx.key) {
       btnResume.hidden = btnRestart.hidden = false;
