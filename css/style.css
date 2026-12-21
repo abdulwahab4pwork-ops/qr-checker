@@ -624,7 +624,8 @@ button.counter:active { opacity: 0.7; }
 #sheet-match { flex: 0 1 auto; max-height: calc(100dvh - 120px); }
 #sheet-match td { white-space: normal; overflow-wrap: anywhere; }
 #sheet-match td.status { white-space: nowrap; }
-#sheet-match tr:not(.row-ok) td.status { color: var(--warn); }
+#sheet-match tr:not(.row-ok) td.status, #popup-list tr:not(.row-ok) td.status { color: var(--warn); }
+#popup-list td.status { white-space: nowrap; }
 .sheet .list-more { padding: 12px var(--gap); color: var(--text-soft); text-align: center; margin: 0; }
 
 .list {
@@ -1305,3 +1306,29 @@ body:has(#undo-toast:not([hidden])) .fab { bottom: calc(env(safe-area-inset-bott
 
 /* اكتمل مسح كل العناصر */
 .room-stats.complete .stat-card[data-tone="ok"] { border-color: var(--ok); }
+
+/* البطاقات أزرار: الضغط يفتح قائمة عناصرها */
+button.stat-card {
+  width: 100%;
+  font: inherit; color: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+button.stat-card:active { transform: scale(0.97); }
+button.stat-card:focus-visible { outline: 3px solid var(--tone); outline-offset: 2px; }
+@media (hover: hover) { button.stat-card:hover { border-color: var(--tone); } }
+/* سهم صغير في الزاوية: يدل أن البطاقة تُفتح */
+.stat-card .stat-open {
+  position: absolute;
+  top: 14px; inset-inline-end: 12px;
+  width: 18px; height: 18px;
+  color: var(--text-soft);
+  opacity: 0.7;
+}
+[dir="ltr"] .stat-card .stat-open { transform: scaleX(-1); }
+
+/* ألوان القائمة المنبثقة لكل بطاقة */
+.popup[data-kind="all"] .popup-box   { border-top-color: var(--primary); }
+.popup[data-kind="other"] .popup-box { border-top-color: var(--warn); }
+.popup[data-kind="other"] .popup-title { color: var(--warn); }

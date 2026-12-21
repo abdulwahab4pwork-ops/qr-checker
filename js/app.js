@@ -423,6 +423,7 @@ function openHome() {
   btnResume.hidden = btnRestart.hidden = true;
   setFileLabel(false);
   $('#room-stats').hidden = true;
+  statsData = null;
   btnDelete.hidden = true;
   showMessage('');
 
@@ -443,8 +444,11 @@ function setFileLabel(hasFile) {
 
 /* ===== إحصائيات الغرفة (جلسة بدأ مسحها مرة على الأقل) =====
    العناصر في الملف · المطابقة (مع نسبة التقدم) · الممسوحة وليست في الملف · ومنها التابعة لغرف أخرى */
+let statsData = null;   // { key, saved, other: Map|null, table: Promise } لقوائم البطاقات
+
 async function showStats(saved) {
   const key = ctx.key;
+  statsData = { key, saved, other: null, table: null };
   const total = saved.total || 0;
   const matched = saved.matchedRows.length;
   const pct = total ? Math.min(100, Math.round((matched / total) * 100)) : 0;
@@ -466,6 +470,7 @@ async function showStats(saved) {
   out.textContent = '…';
   try {
     const index = await loadOtherRooms(ctx.dept, ctx.room.id);
+    if (statsData?.key === key) statsData.other = index;
     if (key !== ctx.key || current !== 'home') return;
     out.textContent = fix(saved.unregistered.filter((u) => index.has(u.code)).length);
   } catch (err) {
@@ -2007,15 +2012,15 @@ function popupRows(kind) {
   });
 }
 
-function renderPopup() {
+// يملأ القائمة المنبثقة: عنوان + جدول (عمود "ت" يُضاف تلقائياً). rows: [[خلية, …]]
+function fillPopup(title, cols, rows) {
   const el = (tag, text, cls) => {
     const e = document.createElement(tag);
     if (text !== undefined) e.textContent = fix(text);
     if (cls) e.className = cls;
     return e;
   };
-  const rows = popupRows(popupKind);
-  $('#popup-title').textContent = fix(`${popupKind === 'matched' ? 'المطابق' : 'غير المطابق'} (${rows.length})`);
+  $('#popup-title').textContent = fix(`${title} (${rows.length})`);
   const box = $('#popup-list');
   if (!rows.length) {
     box.replaceChildren(el('p', 'لا توجد عناصر', 'list-more'));
@@ -2023,18 +2028,107 @@ function renderPopup() {
   }
   const tbl = el('table');
   const head = el('tr');
-  head.append(el('th', 'ت', 'seq'), el('th', 'الرمز'), el('th', 'الاسم'));
+  head.append(el('th', 'ت', 'seq'), ...cols.map((c) => el('th', c)));
   tbl.append(el('thead'));
   tbl.tHead.append(head);
   const body = el('tbody');
-  rows.forEach(([code, name], i) => {
-    const tr = el('tr');
-    tr.append(el('td', i + 1, 'seq'), el('td', code), el('td', name || '—'));
+  const status = cols.indexOf('الحالة');
+  rows.forEach((cells, i) => {
+    const tr = el('tr', undefined, cells.ok ? 'row-ok' : '');
+    tr.append(el('td', i + 1, 'seq'));
+    cells.forEach((c, j) => tr.append(j === status
+      ? setStatusText(el('td', undefined, 'status'), c)
+      : el('td', c === '' || c == null ? '—' : c)));
     body.append(tr);
   });
   tbl.append(body);
   box.replaceChildren(tbl);
 }
+
+function renderPopup() {
+  if (popupKind !== 'matched' && popupKind !== 'unreg') return;
+  fillPopup(popupKind === 'matched' ? 'المطابق' : 'غير المطابق', ['الرمز', 'الاسم'],
+    popupRows(popupKind).map(([code, name]) => [code, name]));
+}
+
+/* ===== قوائم بطاقات إحصائيات الغرفة ===== */
+const STAT_TITLES = {
+  all: 'عناصر الملف',
+  matched: 'العناصر المطابقة',
+  unreg: 'ممسوحة وليست في الملف',
+  other: 'تابعة لغرف أخرى',
+};
+const whenText = (t) => (t ? `${dateText(t)} ${timeText(t)}` : '');
+
+async function openStatList(kind) {
+  const data = statsData;
+  if (!data || data.key !== ctx.key) return;
+  popupKind = 'stats';
+  popup.dataset.kind = kind;
+  $('#popup-title').textContent = fix(STAT_TITLES[kind]);
+  const box = $('#popup-list');
+  box.replaceChildren(Object.assign(document.createElement('p'), { className: 'list-more', textContent: 'جاري التحميل…' }));
+  popup.hidden = false;
+  box.scrollTop = 0;
+  document.body.classList.add('popup-open');
+
+  try {
+    const { saved } = data;
+    // جدول الملف يُقرأ مرة واحدة عند أول فتح لقائمة تحتاجه
+    const needTable = kind === 'all' || kind === 'matched';
+    if (needTable && !data.table) {
+      data.table = loadSession(data.key).then((s) => {
+        if (!s) throw new UserError(MSG.broken);
+        return readTable(s.fileBuffer.slice(0), s.sheetName);
+      });
+    }
+    const table = needTable ? await data.table : null;
+    const other = kind === 'unreg' || kind === 'other'
+      ? data.other || (ctx.room ? await loadOtherRooms(ctx.dept, ctx.room.id).catch(() => new Map()) : new Map())
+      : null;
+    if (popupKind !== 'stats' || popup.dataset.kind !== kind || statsData !== data) return;   // أُغلقت أو تغيّرت
+
+    const ok = (cells) => Object.assign(cells, { ok: true });
+    const roomsOf = (code) => roomsText(other.get(code) || []);
+    let cols, rows;
+    if (kind === 'all') {
+      const matched = new Set(saved.matchedRows);
+      cols = ['الرمز', 'الاسم', 'الحالة'];
+      rows = table.rows.filter((r) => r.cells[saved.qrCol]).map((r) => (matched.has(r.row)
+        ? ok([r.cells[saved.qrCol], r.cells[saved.nameCol], '✓ مطابق'])
+        : [r.cells[saved.qrCol], r.cells[saved.nameCol], 'لم يُمسح']));
+    } else if (kind === 'matched') {
+      const byRow = new Map(table.rows.map((r) => [r.row, r.cells]));
+      const times = saved.matchedTimes || {};
+      cols = ['الرمز', 'الاسم', 'وقت المسح'];
+      rows = [...saved.matchedRows].reverse().map((row) => {   // الأحدث أولاً
+        const c = byRow.get(row) || {};
+        return [c[saved.qrCol], c[saved.nameCol] || `صف ${row}`, whenText(times[row])];
+      });
+    } else if (kind === 'unreg') {
+      const anyOther = saved.unregistered.some((u) => other.has(u.code));
+      cols = ['الرمز', 'وقت المسح', ...(anyOther ? ['موجود في غرفة'] : [])];
+      rows = [...saved.unregistered].reverse().map((u) => [u.code, whenText(u.time), ...(anyOther ? [roomsOf(u.code)] : [])]);
+    } else {
+      cols = ['الاسم', 'الرمز', 'الغرفة'];
+      rows = [...saved.unregistered].reverse().filter((u) => other.has(u.code)).map((u) => {
+        const list = other.get(u.code);
+        return [[...new Set(list.map((x) => x.name).filter(Boolean))].join('، '), u.code, roomsText(list)];
+      });
+    }
+    fillPopup(STAT_TITLES[kind], cols, rows);
+  } catch (err) {
+    console.error('قائمة الإحصائيات:', err);
+    if (popupKind === 'stats') box.replaceChildren(Object.assign(document.createElement('p'), {
+      className: 'list-more', textContent: err instanceof UserError ? err.message : 'تعذّر تحميل القائمة',
+    }));
+  }
+}
+
+$('#room-stats').addEventListener('click', (e) => {
+  const card = e.target.closest('[data-stat]');
+  if (card) openStatList(card.dataset.stat);
+});
 
 function openPopup(kind) {
   popupKind = kind;

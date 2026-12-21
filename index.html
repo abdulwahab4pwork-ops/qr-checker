@@ -55,6 +55,7 @@
     <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 6v8M12 18h.01"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
@@ -227,28 +228,32 @@
           <span class="room-stats-file" id="stat-file"></span>
         </div>
         <div class="stat-grid">
-          <div class="stat-card" data-tone="info">
+          <button type="button" class="stat-card" data-tone="info" data-stat="all">
+            <svg class="ic stat-open" aria-hidden="true"><use href="#i-chev"/></svg>
             <span class="stat-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>
             <b class="stat-num" id="stat-total">0</b>
             <span class="stat-label">عدد العناصر في الملف</span>
-          </div>
-          <div class="stat-card" data-tone="ok">
+          </button>
+          <button type="button" class="stat-card" data-tone="ok" data-stat="matched">
+            <svg class="ic stat-open" aria-hidden="true"><use href="#i-chev"/></svg>
             <span class="stat-icon"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span>
             <b class="stat-num" id="stat-matched">0</b>
             <span class="stat-label">العناصر المطابقة</span>
             <span class="stat-bar" aria-hidden="true"><i id="stat-matched-bar"></i></span>
             <span class="stat-sub" id="stat-matched-pct"></span>
-          </div>
-          <div class="stat-card" data-tone="bad">
+          </button>
+          <button type="button" class="stat-card" data-tone="bad" data-stat="unreg">
+            <svg class="ic stat-open" aria-hidden="true"><use href="#i-chev"/></svg>
             <span class="stat-icon"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></span>
             <b class="stat-num" id="stat-unreg">0</b>
             <span class="stat-label">ممسوحة وليست في الملف</span>
-          </div>
-          <div class="stat-card" data-tone="warn" id="stat-other-card">
+          </button>
+          <button type="button" class="stat-card" data-tone="warn" data-stat="other" id="stat-other-card">
+            <svg class="ic stat-open" aria-hidden="true"><use href="#i-chev"/></svg>
             <span class="stat-icon"><svg class="ic" aria-hidden="true"><use href="#i-door"/></svg></span>
             <b class="stat-num" id="stat-other">…</b>
             <span class="stat-label">منها تابعة لغرف أخرى</span>
-          </div>
+          </button>
         </div>
       </section>
 
