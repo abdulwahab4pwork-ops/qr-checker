@@ -116,6 +116,16 @@ body {
   line-height: 1.6;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
+  /* لا تحديد للنص ولا قائمة نسخ/قص عند الضغط المطوّل في كل التطبيق (كالتطبيقات الأصلية) */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* خانات الكتابة تبقى قابلة للتحديد والنسخ واللصق */
+input, textarea, [contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 button, select, input { font: inherit; color: inherit; }
 
