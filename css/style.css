@@ -1131,7 +1131,7 @@ body::before {
 .confirm-list td.seq { white-space: nowrap; }
 
 /* ===== تحديد الدوائر بالضغط المطوّل (للمشاركة) ===== */
-#dept-list .folder-open {
+#dept-list .folder-open, #room-list .folder-open {
   -webkit-user-select: none; user-select: none;
   -webkit-touch-callout: none;               /* iOS: لا قائمة نسخ عند الضغط المطوّل */
 }
@@ -1169,7 +1169,7 @@ body::before {
 .select-bar { display: flex; align-items: center; gap: 8px; }
 .select-bar .select-count { flex: 1; min-width: 0; font-weight: 700; }
 .select-bar .btn { width: auto; flex: none; gap: 6px; }
-.select-bar[hidden], #dept-form[hidden] { display: none; }
+.select-bar[hidden], .add-form[hidden] { display: none; }
 
 .share-choice { flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .share-choice small { color: var(--text-soft); font-size: 13px; font-weight: 400; line-height: 1.4; }

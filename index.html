@@ -130,8 +130,8 @@
     <main class="content">
       <input type="search" class="search-input" id="dept-search" placeholder="ابحث عن دائرة" aria-label="بحث في الدوائر"
              autocomplete="off" enterkeyhint="search">
-      <p class="hint" id="dept-hint" hidden>اضغط مطولاً على دائرة لتحديدها ومشاركة ملفاتها</p>
-      <p class="message" id="depts-message" role="status" hidden></p>
+      <p class="hint select-hint" hidden>اضغط مطولاً على دائرة لتحديدها ومشاركة ملفاتها</p>
+      <p class="message share-message" role="status" hidden></p>
       <ul class="folders" id="dept-list"></ul>
     </main>
 
@@ -141,11 +141,11 @@
         <button class="btn btn-primary" type="submit">إضافة دائرة</button>
       </form>
       <!-- يظهر بدل نموذج الإضافة عند تحديد دوائر بالضغط المطوّل -->
-      <div class="select-bar" id="select-bar" hidden>
+      <div class="select-bar" hidden>
         <button type="button" class="icon-btn" data-action="select-cancel" aria-label="إلغاء التحديد"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
-        <span class="select-count" id="select-count" aria-live="polite"></span>
-        <button type="button" class="btn btn-primary" id="btn-share-depts" data-action="share-depts">
-          <svg class="ic" aria-hidden="true"><use href="#i-share"/></svg> <span id="btn-share-text">مشاركة</span>
+        <span class="select-count" aria-live="polite"></span>
+        <button type="button" class="btn btn-primary share-btn" data-action="share-selected">
+          <svg class="ic" aria-hidden="true"><use href="#i-share"/></svg> <span class="share-text">مشاركة</span>
         </button>
       </div>
     </footer>
@@ -177,6 +177,8 @@
              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream">
       <p class="hint">لكل ملف Excel تُنشأ غرفة باسم الملف</p>
       <p class="message" id="rooms-message" role="status" hidden></p>
+      <p class="hint select-hint" hidden>اضغط مطولاً على غرفة لتحديدها ومشاركة ملفاتها</p>
+      <p class="message share-message" role="status" hidden></p>
       <ul class="folders" id="room-list"></ul>
     </main>
 
@@ -185,6 +187,14 @@
         <input type="text" id="room-name" placeholder="اسم الغرفة الجديدة" autocomplete="off" required>
         <button class="btn btn-primary" type="submit">إضافة غرفة</button>
       </form>
+      <!-- يظهر بدل نموذج الإضافة عند تحديد غرف بالضغط المطوّل -->
+      <div class="select-bar" hidden>
+        <button type="button" class="icon-btn" data-action="select-cancel" aria-label="إلغاء التحديد"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+        <span class="select-count" aria-live="polite"></span>
+        <button type="button" class="btn btn-primary share-btn" data-action="share-selected">
+          <svg class="ic" aria-hidden="true"><use href="#i-share"/></svg> <span class="share-text">مشاركة</span>
+        </button>
+      </div>
     </footer>
   </section>
 

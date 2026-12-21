@@ -13,7 +13,7 @@ import { loadOtherRooms, refreshDeptFile, removeDeptFile, roomsText } from './de
 import {
   buildBackup, readBackup, restoreBackup, backupFileName, currentSummary, summaryText, isEmpty, BACKUP_MIME,
 } from './backup.js';
-import { buildDeptsZip } from './share.js';
+import { buildShareFile } from './share.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -62,7 +62,8 @@ function show(name) {
   closeRoomMenu();
   closeShareMenu();
   closeConfirm(false);
-  if (name !== 'depts') clearDeptSelection();
+  if (name !== 'depts') deptSel.clear();
+  if (name !== 'rooms') roomSel.clear();
   // مغادرة شاشة المسح تعني إيقاف الكاميرا
   if (current === 'scan' && name !== 'scan') { stopCamera(); torchWanted = false; }
   if (current === 'add' && name !== 'add') stopCamera();
@@ -100,7 +101,7 @@ window.addEventListener('popstate', () => {
   if (confirmDone) { closeConfirm(false); return syncHistory(); }   // الرجوع = تراجع
   if (!roomMenu.hidden) { closeRoomMenu(); return syncHistory(); }
   if (!shareMenu.hidden) { closeShareMenu(); return syncHistory(); }
-  if (current === 'depts' && selectedDepts.size) { clearDeptSelection(); return syncHistory(); }   // الرجوع يلغي التحديد
+  if (selectionOf()?.size) { selectionOf().clear(); return syncHistory(); }   // الرجوع يلغي التحديد
   if (popupKind) { closePopup(); return syncHistory(); }   // الرجوع يغلق القائمة المنبثقة أولاً
   goBack();
 });
@@ -637,7 +638,7 @@ async function openDepts() {
   }
   if (current === 'mode') {   // نحتفظ بالبحث عند الرجوع من الغرف
     deptSearch.value = '';
-    deptsMessage('');
+    deptSel.message('');
   }
   renderDepts();
   show('depts');
@@ -646,11 +647,14 @@ async function openDepts() {
 function renderDepts() {
   const ul = $('#dept-list');
   deptSearch.hidden = !tree.depts.length;
-  if (!tree.depts.length) return ul.replaceChildren(emptyItem('لا توجد دوائر بعد، أضف دائرة من الأسفل'));
+  if (!tree.depts.length) {
+    ul.replaceChildren(emptyItem('لا توجد دوائر بعد، أضف دائرة من الأسفل'));
+    return deptSel.attach([]);
+  }
 
   ul.replaceChildren(...tree.depts.map((d) => folderItem(
     'folder', d.name, `${d.rooms.length} غرفة`,
-    () => (selectedDepts.size ? toggleDept(d.id) : openRooms(d)),
+    () => (deptSel.size ? deptSel.toggle(d.id) : openRooms(d)),
     async () => {
       const name = askName('اسم الدائرة', d.name);
       if (!name) return;
@@ -680,28 +684,17 @@ function renderDepts() {
       });
     },
   )));
-  // الضغط المطوّل على الدائرة يحددها (للمشاركة)
-  $$('li.folder', ul).forEach((li, i) => {
-    li.dataset.id = tree.depts[i].id;
-    onLongPress($('.folder-open', li), () => toggleDept(li.dataset.id));
-  });
-  // دوائر حُذفت أو تغيّرت لم تعد في التحديد
-  for (const id of selectedDepts) if (!tree.depts.some((d) => d.id === id)) selectedDepts.delete(id);
-  syncDeptSelection();
+  deptSel.attach(tree.depts);   // الضغط المطوّل على الدائرة يحددها (للمشاركة)
   filterFolders(ul, deptSearch);
 }
 
-/* ===== تحديد الدوائر بالضغط المطوّل ومشاركة ملفاتها =====
-   الضغط المطوّل يحدد الدائرة (تنبثق قليلاً)، وبعدها الضغط العادي يحدد/يلغي تحديد دوائر أخرى.
-   زر المشاركة يسأل: بالتقدم الحالي أو الملفات الأصلية، ثم يجهّز ملف ZIP واحداً.
+/* ===== تحديد الدوائر/الغرف بالضغط المطوّل ومشاركة ملفاتها =====
+   الضغط المطوّل يحدد العنصر (ينبثق قليلاً)، وبعدها الضغط العادي يحدد/يلغي تحديد عناصر أخرى.
+   زر المشاركة يسأل: بالتقدم الحالي أو الملفات الأصلية، ثم يجهّز ملفاً واحداً (ZIP، أو xlsx إن كان ملفاً واحداً).
    المشاركة بضغطتين (تجهيز ثم مشاركة) لأن iOS يرفض المشاركة إذا طال الانتظار بعد الضغطة. */
 const LONG_PRESS_MS = 450;
-const selectedDepts = new Set();   // معرّفات الدوائر المحددة
 const shareMenu = $('#share-menu');
-const shareBtn = $('#btn-share-depts');
-const shareText = $('#btn-share-text');
-let shareReady = null;   // { blob, name, files } ملف مجهّز ينتظر ضغطة المشاركة
-let shareBuild = 0;      // رقم آخر تجهيز (لتجاهل تجهيز أُلغي)
+let shareFor = null;     // القائمة التي فتحت نافذة اختيار نوع الملفات
 let swallowClick = false;
 
 // ضغط مطوّل باللمس أو الفأرة؛ التحريك (تمرير القائمة) يلغيه
@@ -716,7 +709,7 @@ function onLongPress(el, fn) {
     stop();
     timer = setTimeout(() => {
       timer = null;
-      swallowClick = true;   // الضغطة نفسها لا تفتح الدائرة عند رفع الإصبع
+      swallowClick = true;   // الضغطة نفسها لا تفتح العنصر عند رفع الإصبع
       navigator.vibrate?.(25);
       fn();
     }, LONG_PRESS_MS);
@@ -733,53 +726,156 @@ function onLongPress(el, fn) {
   }, true);
 }
 
-function toggleDept(id) {
-  if (shareBtn.classList.contains('busy')) return;   // لا نغيّر التحديد أثناء التجهيز
-  if (selectedDepts.has(id)) selectedDepts.delete(id);
-  else selectedDepts.add(id);
-  resetShare(true);
-  syncDeptSelection();
+const filesText = (n) => (n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : `${n} ${n <= 10 ? 'ملفات' : 'ملفاً'}`);
+
+/**
+ * تحديد ومشاركة لقائمة واحدة (الدوائر أو الغرف).
+ * root: شاشة القائمة، word: (n) => نص العدد، what: (items) => وصف المحدد، build: (items, withProgress, onStep) => ملف
+ */
+function selectable({ root, list, form, word, what, build, empty }) {
+  const ids = new Set();
+  const bar = $('.select-bar', root);
+  const btn = $('.share-btn', bar);
+  const label = $('.share-text', btn);
+  const msgEl = $('.share-message', root);
+  const hint = $('.select-hint', root);
+  let all = [];       // عناصر القائمة الحالية { id, … }
+  let ready = null;   // { blob, name, type, files } ملف مجهّز ينتظر ضغطة المشاركة
+  let build_ = 0;     // رقم آخر تجهيز (لتجاهل تجهيز أُلغي)
+
+  const message = (text, kind = '') => {
+    msgEl.textContent = fix(text || '');
+    msgEl.hidden = !text;
+    msgEl.className = 'message share-message' + (kind ? ' ' + kind : '');
+  };
+  const reset = (clearMessage = false) => {
+    ready = null;
+    label.textContent = 'مشاركة';
+    if (clearMessage) message('');
+  };
+  const busy = () => btn.classList.contains('busy');
+  const selected = () => all.filter((x) => ids.has(x.id));
+
+  function sync() {
+    const n = ids.size;
+    list.classList.toggle('selecting', n > 0);
+    $$('li.folder', list).forEach((li) => {
+      const on = ids.has(li.dataset.id);
+      li.classList.toggle('selected', on);
+      const b = $('.folder-open', li);
+      if (n) b.setAttribute('aria-pressed', String(on));
+      else b.removeAttribute('aria-pressed');
+    });
+    bar.hidden = !n;
+    form.hidden = !!n;
+    hint.hidden = !!n || !all.length;
+    $('.select-count', bar).textContent = fix(word(n));
+  }
+
+  function toggle(id) {
+    if (busy()) return;   // لا نغيّر التحديد أثناء التجهيز
+    if (ids.has(id)) ids.delete(id);
+    else ids.add(id);
+    reset(true);
+    sync();
+  }
+
+  function clear() {
+    if (!ids.size && !ready && !busy()) return;
+    ids.clear();
+    build_++;
+    btn.classList.remove('busy');
+    reset(true);
+    sync();
+  }
+
+  // بعد رسم القائمة: items بنفس ترتيب عناصر li
+  function attach(items) {
+    all = items;
+    $$('li.folder', list).forEach((li, i) => {
+      li.dataset.id = items[i].id;
+      onLongPress($('.folder-open', li), () => toggle(li.dataset.id));
+    });
+    for (const id of ids) if (!items.some((x) => x.id === id)) ids.delete(id);   // حُذف من القائمة
+    sync();
+  }
+
+  async function share() {
+    if (!ids.size || busy()) return;
+    if (ready) {
+      const how = await shareOrDownload(ready.blob, ready.name, ready.type);
+      if (how === 'cancelled') return;   // يبقى جاهزاً ليعيد المحاولة
+      clear();
+      message(how === 'shared' ? 'تمت مشاركة الملفات' : 'تم تنزيل الملفات إلى مجلد التنزيلات', 'success');
+      return;
+    }
+    $('#share-menu-hint').textContent = fix(`${what(selected())}. كيف تريد الملفات؟`);
+    shareFor = api;
+    shareMenu.hidden = false;
+    document.body.classList.add('popup-open');
+  }
+
+  async function prepare(withProgress) {
+    const items = selected();
+    if (!items.length) return;
+    const token = ++build_;
+    btn.classList.add('busy');
+    label.textContent = 'جاري التجهيز…';
+    message('');
+    try {
+      const out = await build(items, withProgress, (done, total) => {
+        if (token === build_ && total > 1) label.textContent = fix(`جاري التجهيز ${done}/${total}`);
+      });
+      if (token !== build_) return;   // أُلغي التحديد أثناء التجهيز
+      if (!out) {
+        reset();
+        message(empty, 'error');
+        return;
+      }
+      ready = out;
+      label.textContent = 'اضغط للمشاركة';
+      message(`الملفات جاهزة (${filesText(out.files)} · ${sizeText(out.blob.size)}) `
+        + (withProgress ? 'بالتقدم الحالي' : 'الأصلية بدون تعليم'), 'success');
+    } catch (err) {
+      console.error('المشاركة:', err);
+      if (token !== build_) return;
+      reset();
+      message('تعذّر تجهيز الملفات، أعد المحاولة', 'error');
+    } finally {
+      if (token === build_) btn.classList.remove('busy');
+    }
+  }
+
+  const api = { get size() { return ids.size; }, toggle, clear, attach, share, prepare, message };
+  return api;
 }
 
-function clearDeptSelection() {
-  if (!selectedDepts.size && !shareReady) return;
-  selectedDepts.clear();
-  shareBuild++;
-  shareBtn.classList.remove('busy');
-  resetShare(true);
-  syncDeptSelection();
-}
+const deptSel = selectable({
+  root: $('#screen-depts'),
+  list: $('#dept-list'),
+  form: $('#dept-form'),
+  word: (n) => (n === 1 ? 'دائرة واحدة محددة' : `${n} دوائر محددة`),
+  what: (depts) => `${depts.length === 1 ? `دائرة "${depts[0].name}"` : `${depts.length} دوائر`}`
+    + ` · ${depts.reduce((n, d) => n + d.rooms.length, 0)} غرفة`,
+  build: (depts, withProgress, onStep) => buildShareFile(
+    depts.map((d) => ({ folder: d.name, rooms: d.rooms })),
+    withProgress, depts.length === 1 ? depts[0].name : `${depts.length} دوائر`, onStep),
+  empty: 'لا توجد ملفات Excel في الدوائر المحددة',
+});
 
-// يحدّث شكل القائمة وشريط التحديد حسب selectedDepts
-function syncDeptSelection() {
-  const ul = $('#dept-list');
-  const n = selectedDepts.size;
-  ul.classList.toggle('selecting', n > 0);
-  $$('li.folder', ul).forEach((li) => {
-    const on = selectedDepts.has(li.dataset.id);
-    li.classList.toggle('selected', on);
-    const b = $('.folder-open', li);
-    if (n) b.setAttribute('aria-pressed', String(on));
-    else b.removeAttribute('aria-pressed');
-  });
-  $('#select-bar').hidden = !n;
-  $('#dept-form').hidden = !!n;
-  $('#dept-hint').hidden = !!n || !tree.depts.length;
-  $('#select-count').textContent = fix(n === 1 ? 'دائرة واحدة محددة' : `${n} دوائر محددة`);
-}
+const roomSel = selectable({
+  root: $('#screen-rooms'),
+  list: $('#room-list'),
+  form: $('#room-form'),
+  word: (n) => (n === 1 ? 'غرفة واحدة محددة' : `${n} غرف محددة`),
+  what: (rooms) => (rooms.length === 1 ? `غرفة "${rooms[0].name}"` : `${rooms.length} غرف`),
+  build: (rooms, withProgress, onStep) => buildShareFile(
+    [{ folder: '', rooms }], withProgress,
+    `${ctx.dept?.name || ''} - ${rooms.length === 1 ? rooms[0].name : `${rooms.length} غرف`}`, onStep),
+  empty: 'لا توجد ملفات Excel في الغرف المحددة',
+});
 
-function deptsMessage(text, kind = '') {
-  const el = $('#depts-message');
-  el.textContent = fix(text || '');
-  el.hidden = !text;
-  el.className = 'message' + (kind ? ' ' + kind : '');
-}
-
-function resetShare(clearMessage = false) {
-  shareReady = null;
-  shareText.textContent = 'مشاركة';
-  if (clearMessage) deptsMessage('');
-}
+const selectionOf = () => (current === 'depts' ? deptSel : current === 'rooms' ? roomSel : null);
 
 function closeShareMenu() {
   if (shareMenu.hidden) return;
@@ -787,64 +883,17 @@ function closeShareMenu() {
   if (!popupKind && !confirmDone) document.body.classList.remove('popup-open');
 }
 
-async function shareDepts() {
-  if (!selectedDepts.size || shareBtn.classList.contains('busy')) return;
-
-  if (shareReady) {
-    const how = await shareOrDownload(shareReady.blob, shareReady.name, BACKUP_MIME);
-    if (how === 'cancelled') return;   // يبقى جاهزاً ليعيد المحاولة
-    clearDeptSelection();
-    deptsMessage(how === 'shared' ? 'تمت مشاركة الملفات' : 'تم تنزيل الملفات إلى مجلد التنزيلات', 'success');
-    return;
-  }
-
-  const depts = tree.depts.filter((d) => selectedDepts.has(d.id));
-  const rooms = depts.reduce((n, d) => n + d.rooms.length, 0);
-  $('#share-menu-hint').textContent = fix(`${depts.length === 1 ? `دائرة "${depts[0].name}"` : `${depts.length} دوائر`}`
-    + ` · ${rooms} غرفة. كيف تريد الملفات؟`);
-  shareMenu.hidden = false;
-  document.body.classList.add('popup-open');
-}
-
-shareMenu.addEventListener('click', async (e) => {
+shareMenu.addEventListener('click', (e) => {
   const b = e.target.closest('[data-share]');
   if (!b) return;
   closeShareMenu();
-  if (b.dataset.share === 'close') return;
-
-  const withProgress = b.dataset.share === 'progress';
-  const depts = tree.depts.filter((d) => selectedDepts.has(d.id));
-  if (!depts.length) return;
-  const token = ++shareBuild;
-  shareBtn.classList.add('busy');
-  shareText.textContent = 'جاري التجهيز…';
-  deptsMessage('');
-  try {
-    const out = await buildDeptsZip(depts, withProgress, (done, total) => {
-      if (token === shareBuild && total > 1) shareText.textContent = fix(`جاري التجهيز ${done}/${total}`);
-    });
-    if (token !== shareBuild) return;   // أُلغي التحديد أثناء التجهيز
-    if (!out) {
-      resetShare();
-      deptsMessage('لا توجد ملفات Excel في الدوائر المحددة', 'error');
-      return;
-    }
-    shareReady = out;
-    shareText.textContent = 'اضغط للمشاركة';
-    deptsMessage(`الملفات جاهزة (${out.files === 1 ? 'ملف واحد' : `${out.files} ${out.files <= 10 ? 'ملفات' : 'ملفاً'}`} · ${sizeText(out.blob.size)}) `
-      + (withProgress ? 'بالتقدم الحالي' : 'الأصلية بدون تعليم'), 'success');
-  } catch (err) {
-    console.error('مشاركة الدوائر:', err);
-    if (token !== shareBuild) return;
-    resetShare();
-    deptsMessage('تعذّر تجهيز الملفات، أعد المحاولة', 'error');
-  } finally {
-    if (token === shareBuild) shareBtn.classList.remove('busy');
-  }
+  if (b.dataset.share !== 'close') shareFor?.prepare(b.dataset.share === 'progress');
 });
 
 function openRooms(dept) {
   ctx = { key: '', dept, room: null };
+  roomSel.clear();   // التحديد يخص دائرة واحدة
+  roomSel.message('');
   $('#rooms-title').textContent = fix(dept.name);
   showMessage('', false, $('#rooms-message'));
   if (current === 'depts') roomSearch.value = '';   // نحتفظ بالبحث عند الرجوع من الغرفة
@@ -856,11 +905,14 @@ function renderRooms() {
   const dept = ctx.dept;
   const ul = $('#room-list');
   roomSearch.hidden = !dept.rooms.length;
-  if (!dept.rooms.length) return ul.replaceChildren(emptyItem('لا توجد غرف بعد، أضف غرفة من الأسفل'));
+  if (!dept.rooms.length) {
+    ul.replaceChildren(emptyItem('لا توجد غرف بعد، أضف غرفة من الأسفل'));
+    return roomSel.attach([]);
+  }
 
   const items = dept.rooms.map((r) => folderItem(
     'door', r.name, 'لا يوجد ملف',
-    () => openRoom(r),
+    () => (roomSel.size ? roomSel.toggle(r.id) : openRoom(r)),
     () => openRoomMenu(dept, r),
     async () => {
       if (!confirm(fix(`حذف غرفة "${r.name}" مع ملفها وتقدّم المسح؟`))) return;
@@ -885,6 +937,7 @@ function renderRooms() {
     },
   ));
   ul.replaceChildren(...items);
+  roomSel.attach(dept.rooms);   // الضغط المطوّل على الغرفة يحددها (للمشاركة)
   filterFolders(ul, roomSearch);
 
   // حالة كل غرفة (اسم الملف والتقدّم) تُقرأ بعد الرسم
@@ -2473,8 +2526,8 @@ const actions = {
   'mode-depts': openDepts,
   'mode-free': enterFree,
   backup,
-  'select-cancel': clearDeptSelection,
-  'share-depts': shareDepts,
+  'select-cancel': () => selectionOf()?.clear(),
+  'share-selected': () => selectionOf()?.share(),
   'free-back': () => show('mode'),
   'copy-code': copyCode,
   'go-mode': () => show('mode'),
