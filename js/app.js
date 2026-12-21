@@ -657,6 +657,7 @@ function renderDepts() {
       showUndo(`تم حذف دائرة "${d.name}"`, async () => {
         if (tree.depts.some((x) => x.id === d.id)) return;
         tree.depts.splice(Math.min(at, tree.depts.length), 0, d);
+        sortByName(tree.depts);
         await persistTree();
         for (const [i, r] of d.rooms.entries()) if (sessions[i]) await startSession(r.id, sessions[i]);
         refreshDeptFile(d);
@@ -700,6 +701,7 @@ function renderRooms() {
         const d = tree.depts.find((x) => x.id === dept.id);   // الدائرة من الشجرة الحالية
         if (!d || d.rooms.some((x) => x.id === r.id)) return;
         d.rooms.splice(Math.min(at, d.rooms.length), 0, r);
+        sortByName(d.rooms);
         await persistTree();
         if (saved) await startSession(r.id, saved);
         refreshDeptFile(d);
@@ -1258,6 +1260,9 @@ function excelFiles(list) {
     .sort((a, b) => a.name.localeCompare(b.name, 'ar', { numeric: true }));
 }
 
+// ترتيب أبجدي بالاسم (عربي، والأرقام بقيمتها: غرفة 2 قبل غرفة 10) — للغرف والدوائر
+const sortByName = (list) => list.sort((a, b) => a.name.localeCompare(b.name, 'ar', { numeric: true }));
+
 const roomNameOf = (file) => file.name.replace(/\.xlsx?$/i, '').normalize('NFC').trim() || file.name;
 
 // يضيف ملفاً واحداً إلى الدائرة. يعيد false إذا كانت الغرفة موجودة ولها ملف
@@ -1280,10 +1285,11 @@ async function importRoom(dept, file) {
   await startSession(room.id, session);
   if (isNew) {
     dept.rooms.push(room);
+    sortByName(dept.rooms);
     try {
       await saveTree(tree);
     } catch (err) {
-      dept.rooms.pop();
+      dept.rooms = dept.rooms.filter((x) => x !== room);
       await clearSession(room.id).catch(() => {});
       throw err;
     }
@@ -1355,10 +1361,12 @@ function addFromForm(form, input, add) {
 
 addFromForm($('#dept-form'), $('#dept-name'), (name) => {
   tree.depts.push({ id: newId(), name, rooms: [] });
+  sortByName(tree.depts);
   renderDepts();
 });
 addFromForm($('#room-form'), $('#room-name'), (name) => {
   ctx.dept.rooms.push({ id: newId(), name });
+  sortByName(ctx.dept.rooms);
   renderRooms();
 });
 
