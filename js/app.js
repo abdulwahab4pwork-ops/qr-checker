@@ -70,8 +70,8 @@ function show(name) {
   if (current === 'scan' && name !== 'scan') { stopCamera(); torchWanted = false; }
   if (current === 'add' && name !== 'add') stopCamera();
 
-  // النسخة المجهّزة قد تصبح قديمة بعد العمل في شاشات أخرى
-  if (name === 'mode' && current !== 'mode' && backupReady) resetBackup(true);
+  // النسخة المجهّزة قد تصبح قديمة بعد مغادرة شاشتها
+  if (current === 'backup' && name !== 'backup') resetBackup(true);
 
   $$('.screen').forEach((s) => { s.hidden = s.dataset.screen !== name; });
   current = name;
@@ -2644,7 +2644,7 @@ async function backup() {
     }
     backupReady = { blob, name: backupFileName() };
     backupText.textContent = 'اضغط للحفظ';
-    backupMessage(`النسخة جاهزة (${sizeText(blob.size)}): ${summaryText(summary)}`, 'success');
+    backupMessage(`النسخة جاهزة: ${summaryText(summary)} · الحجم ${sizeText(blob.size)}`, 'success');
   } catch (err) {
     console.error('النسخة الاحتياطية:', err);
     resetBackup();
@@ -2702,6 +2702,7 @@ $('#restore-input').addEventListener('change', async (e) => {
   const restored = sessionStorage.getItem('restored');
   if (restored) {
     sessionStorage.removeItem('restored');
+    show('backup');   // بعد إعادة التحميل: نعرض نتيجة الاستعادة في شاشتها
     backupMessage(`تمت الاستعادة: ${restored}`, 'success');
   }
 }
@@ -2733,6 +2734,7 @@ const actions = {
   'mode-depts': openDepts,
   'mode-free': enterFree,
   backup,
+  'open-backup': () => show('backup'),
   'add-dept': addDept,
   'add-room': openAddRoomMenu,
   'select-cancel': () => selectionOf()?.clear(),
@@ -2781,6 +2783,7 @@ document.addEventListener('visibilitychange', () => {
 function goBack() {
   const back = {
     depts: () => show('mode'),
+    backup: () => show('mode'),
     rooms: openDepts,
     home: homeBack,
     scan: () => (freeMode ? show('mode') : openHome()),   // الجلسة محفوظة تلقائياً، ويظهر زر المتابعة

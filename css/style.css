@@ -704,17 +704,12 @@ button.counter:active { opacity: 0.7; }
 .choice-text strong { font-size: 19px; }
 .choice-text span { color: var(--text-soft); font-size: 14px; }
 
-/* ===== النسخة الاحتياطية (أسفل شاشة اختيار الوضع) ===== */
-.backup {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
-  padding-top: var(--gap);
-  border-top: 1px solid var(--glass-border, var(--border));
-}
-.backup-title { margin: 0; font-size: 16px; font-weight: 700; }
-.backup .actions-row > .btn { flex: 1; min-width: 0; font-size: 15px; gap: 6px; }
+/* ===== النسخة الاحتياطية (شاشة منفصلة) ===== */
+.backup { display: flex; flex-direction: column; gap: 12px; }
+.backup .hint { margin: 0; }
+/* الرابط إليها أسفل شاشة اختيار الوضع: صغير وهادئ */
+.backup-link { min-height: 44px; font-size: 15px; gap: 6px; color: var(--text-soft); }
+.backup-link .ic { width: 18px; height: 18px; }
 .backup:has(#restore-input:focus-visible) #restore-label { outline: 3px solid var(--primary); outline-offset: 2px; }
 .confirm-text { white-space: pre-line; }
 
