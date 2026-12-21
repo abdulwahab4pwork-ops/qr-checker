@@ -1332,3 +1332,6 @@ button.stat-card:focus-visible { outline: 3px solid var(--tone); outline-offset:
 .popup[data-kind="all"] .popup-box   { border-top-color: var(--primary); }
 .popup[data-kind="other"] .popup-box { border-top-color: var(--warn); }
 .popup[data-kind="other"] .popup-title { color: var(--warn); }
+
+/* زر استبدال ملف الغرفة بين أزرار الأسفل: بحجم الأزرار المجاورة */
+.actions .btn-file { min-height: 52px; font-size: 16px; }

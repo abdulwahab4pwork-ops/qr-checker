@@ -141,7 +141,7 @@ let ctx = { key: '', dept: null, room: null };
 
 /* ===== الشاشة الرئيسية ===== */
 const fileInput = $('#file-input');
-const fileLabel = $('.btn-file');
+const fileLabel = $('#file-label');
 const fileInfo = $('#file-info');
 const nameSel = $('#name-col');
 const qrSel = $('#qr-col');
@@ -436,10 +436,14 @@ function openHome() {
 }
 
 // نص زر اختيار الملف: في غرفة لها ملف محفوظ يصبح استبدالاً له
+// وزر الاستبدال يُنقل إلى الأسفل تحت "البدء بجلسة جديدة"، وزر الاختيار يبقى أعلى الشاشة
 function setFileLabel(hasFile) {
-  $('#file-label-text').textContent = fix(hasFile && ctx.room
+  const replace = hasFile && !!ctx.room;
+  $('#file-label-text').textContent = fix(replace
     ? 'استبدال ملف الـ Excel الخاص بهذه الغرفة'
     : 'اختيار ملف Excel');
+  if (replace) btnRestart.after(fileLabel);
+  else $('#screen-home .content').prepend(fileLabel);
 }
 
 /* ===== إحصائيات الغرفة (جلسة بدأ مسحها مرة على الأقل) =====
