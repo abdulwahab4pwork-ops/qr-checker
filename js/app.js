@@ -438,13 +438,12 @@ function openHome() {
 }
 
 // نص زر اختيار الملف: في غرفة لها ملف محفوظ يصبح استبدالاً له
-// وزر الاستبدال يُنقل إلى الأسفل تحت "البدء بجلسة جديدة"، وزر الاختيار يبقى أعلى الشاشة
+// وعند وجود ملف محفوظ (غرفة أو ملف واحد) يُنقل الزر إلى الأسفل تحت "البدء بجلسة جديدة"
 function setFileLabel(hasFile) {
-  const replace = hasFile && !!ctx.room;
-  $('#file-label-text').textContent = fix(replace
+  $('#file-label-text').textContent = fix(hasFile && ctx.room
     ? 'استبدال ملف الـ Excel الخاص بهذه الغرفة'
     : 'اختيار ملف Excel');
-  if (replace) btnRestart.after(fileLabel);
+  if (hasFile) btnRestart.after(fileLabel);
   else $('#screen-home .content').prepend(fileLabel);
 }
 
