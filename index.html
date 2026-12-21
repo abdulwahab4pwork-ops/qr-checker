@@ -36,6 +36,28 @@
 </head>
 <body>
 
+  <!-- أيقونات SVG موحّدة (بدل الإيموجي) حتى تظهر بنفس الشكل في أندرويد وiPhone، ومضمّنة فتعمل بدون إنترنت -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M10 21v-4h4v4M8.5 7h.01M12 7h.01M15.5 7h.01M8.5 11h.01M12 11h.01M15.5 11h.01"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8.5a2 2 0 0 1 2-2h2.5L9 4h6l1.5 2.5H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="M4 19a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4.5l2 2H17a1 1 0 0 1 1 1v2"/><path d="M4 19h13.4a1.5 1.5 0 0 0 1.4-1l2.2-6.2a1 1 0 0 0-.9-1.3H7.6a1.5 1.5 0 0 0-1.4 1z"/></symbol>
+    <symbol id="i-door" viewBox="0 0 24 24"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3.5 21h17M9.5 12h.01"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M15 4h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="9" y="2.5" width="6" height="3.5" rx="1"/><path d="M9 11h6M9 15h6"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-7H7v7M7 3v4h8"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 6v8M12 18h.01"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  </svg>
+
   <!-- ========== اختيار الوضع (أول شاشة) ========== -->
   <section class="screen" id="screen-mode" data-screen="mode">
     <header class="topbar">
@@ -51,21 +73,21 @@
     <main class="content">
       <p class="hint">اختر طريقة العمل</p>
       <button class="choice" data-action="mode-single">
-        <span class="choice-icon" aria-hidden="true">📄</span>
+        <span class="choice-icon" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span>
         <span class="choice-text">
           <strong>ملف واحد</strong>
           <span>فحص ملف Excel واحد بالكامل</span>
         </span>
       </button>
       <button class="choice" data-action="mode-depts">
-        <span class="choice-icon" aria-hidden="true">🏢</span>
+        <span class="choice-icon" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-building"/></svg></span>
         <span class="choice-text">
           <strong>دوائر وغرف</strong>
           <span>كل دائرة فيها غرف، ولكل غرفة ملف Excel خاص بها</span>
         </span>
       </button>
       <button class="choice" data-action="mode-free">
-        <span class="choice-icon" aria-hidden="true">📷</span>
+        <span class="choice-icon" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg></span>
         <span class="choice-text">
           <strong>المسح الحر</strong>
           <span>قراءة أي رمز QR وعرض محتواه، بدون ملف</span>
@@ -77,7 +99,7 @@
   <!-- ========== الدوائر ========== -->
   <section class="screen" id="screen-depts" data-screen="depts" hidden>
     <header class="topbar">
-      <button class="icon-btn" data-action="go-mode" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <button class="icon-btn" data-action="go-mode" aria-label="رجوع"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
       <h1 class="title">الدوائر</h1>
       <button class="theme-toggle" type="button" data-action="toggle-theme" role="switch" aria-checked="false" aria-label="الوضع الليلي">
         <span class="theme-knob" aria-hidden="true">
@@ -104,7 +126,7 @@
   <!-- ========== غرف الدائرة ========== -->
   <section class="screen" id="screen-rooms" data-screen="rooms" hidden>
     <header class="topbar">
-      <button class="icon-btn" data-action="go-depts" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <button class="icon-btn" data-action="go-depts" aria-label="رجوع"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
       <h1 class="title" id="rooms-title">الغرف</h1>
       <button class="theme-toggle" type="button" data-action="toggle-theme" role="switch" aria-checked="false" aria-label="الوضع الليلي">
         <span class="theme-knob" aria-hidden="true">
@@ -118,7 +140,7 @@
       <input type="search" class="search-input" id="room-search" placeholder="ابحث عن غرفة" aria-label="بحث في الغرف"
              autocomplete="off" enterkeyhint="search">
       <label class="btn btn-file" id="folder-label" for="folder-input">
-        <span aria-hidden="true">📂</span> رفع فولدر الغرف
+        <svg class="ic" aria-hidden="true"><use href="#i-folder-open"/></svg> رفع فولدر الغرف
       </label>
       <input type="file" id="folder-input" class="visually-hidden" webkitdirectory multiple>
       <!-- بديل للهواتف التي لا تدعم اختيار مجلد (آيفون قبل iOS 18.4) ولا يمكن كشفها برمجياً -->
@@ -141,7 +163,7 @@
   <!-- ========== الشاشة الرئيسية (ملف واحد، أو ملف الغرفة) ========== -->
   <section class="screen" id="screen-home" data-screen="home" hidden>
     <header class="topbar">
-      <button class="icon-btn" data-action="home-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <button class="icon-btn" data-action="home-back" aria-label="رجوع"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
       <div class="title-wrap">
         <h1 class="title" id="home-title">ملف واحد</h1>
         <p class="subtitle" id="home-subtitle" hidden></p>
@@ -156,7 +178,7 @@
 
     <main class="content">
       <label class="btn btn-file" for="file-input">
-        <span aria-hidden="true">📂</span> اختيار ملف Excel
+        <svg class="ic" aria-hidden="true"><use href="#i-folder-open"/></svg> اختيار ملف Excel
       </label>
       <!-- مخفي بصرياً فقط (وليس hidden) ليعمل في كل المتصفحات.
            octet-stream: بعض مدراء الملفات في أندرويد لا يعرفون نوع xlsx -->
@@ -186,12 +208,12 @@
       <button class="btn btn-secondary" id="btn-resume" data-action="resume" hidden>متابعة الجلسة السابقة</button>
       <!-- يظهر مع زر المتابعة: يعيد مسح نفس الملف من الصفر -->
       <button class="btn btn-secondary" id="btn-restart" data-action="restart" hidden>
-        <span aria-hidden="true">↺</span> البدء بجلسة جديدة
+        <svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> البدء بجلسة جديدة
       </button>
       <button class="btn btn-primary" id="btn-start" data-action="start" disabled>ابدأ المسح</button>
       <!-- يظهر عند وجود ملف مختار أو محفوظ -->
       <button class="btn btn-ghost btn-danger" id="btn-delete-file" data-action="delete-file" hidden>
-        <span aria-hidden="true">🗑</span> حذف الملف
+        <svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> حذف الملف
       </button>
     </footer>
   </section>
@@ -200,7 +222,7 @@
   <section class="screen" id="screen-scan" data-screen="scan" hidden>
     <!-- شريط العنوان يظهر فقط في المسح الحر (بدلاً من العدادات) -->
     <header class="topbar free-only">
-      <button class="icon-btn" data-action="free-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <button class="icon-btn" data-action="free-back" aria-label="رجوع"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
       <h1 class="title">المسح الحر</h1>
       <button class="theme-toggle" type="button" data-action="toggle-theme" role="switch" aria-checked="false" aria-label="الوضع الليلي">
         <span class="theme-knob" aria-hidden="true">
@@ -254,7 +276,7 @@
       </div>
       <!-- تظهر عند اكتمال مسح كل العناصر (الكاميرا متوقفة) -->
       <div class="camera-msg scan-done" id="scan-done" hidden>
-        <span class="scan-done-icon" aria-hidden="true">✓</span>
+        <span class="scan-done-icon" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span>
         <p><strong>اكتمل المسح</strong><br><span id="scan-done-text"></span></p>
         <button class="btn btn-secondary" id="btn-done-rooms" data-action="home-back">عودة إلى الغرف</button>
       </div>
@@ -262,7 +284,7 @@
 
     <!-- بطاقة النتيجة: الحالة تُحدد بـ data-status = idle | ok | warn | bad | info | done -->
     <div class="result" id="result" data-status="idle" role="status" aria-live="assertive">
-      <span class="result-icon" aria-hidden="true">⌖</span>
+      <span class="result-icon" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg></span>
       <div class="result-text">
         <strong class="result-label">وجّه الكاميرا نحو رمز QR</strong>
         <span class="result-name">المسح يعمل تلقائياً</span>
@@ -273,7 +295,7 @@
     <!-- قائمة مواد الملف الحالي (ت + الرمز + الاسم)، تظهر وتختفي بالزر -->
     <button class="btn btn-ghost list-toggle file-only" id="btn-scan-list" data-action="toggle-scan-list"
             aria-expanded="false" aria-controls="scan-list">
-      <span aria-hidden="true">📋</span> <span id="scan-list-label">عرض قائمة المواد</span>
+      <svg class="ic" aria-hidden="true"><use href="#i-list"/></svg> <span id="scan-list-label">عرض قائمة المواد</span>
     </button>
     <div class="sheet scan-list file-only" id="scan-list" hidden></div>
 
@@ -292,7 +314,7 @@
        الخطوات: الاسم ← مسح الـ QR ← المراجعة ← مكان الإضافة ← (عنصر آخر | حفظ وخروج | إلغاء) -->
   <section class="screen" id="screen-add" data-screen="add" data-step="name" hidden>
     <header class="topbar">
-      <button class="icon-btn" data-action="add-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <button class="icon-btn" data-action="add-back" aria-label="رجوع"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
       <div class="title-wrap">
         <h1 class="title">إضافة عناصر</h1>
         <p class="subtitle" id="add-subtitle"></p>
@@ -306,7 +328,7 @@
       <input type="text" class="search-input" id="add-name" autocomplete="off" enterkeyhint="next" maxlength="200">
       <p class="message error" id="add-name-msg" hidden></p>
       <div class="actions add-foot">
-        <button class="btn btn-primary" type="submit"><span aria-hidden="true">⌖</span> التالي: مسح رمز QR</button>
+        <button class="btn btn-primary" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg> التالي: مسح رمز QR</button>
         <button class="btn btn-ghost" type="button" data-action="add-cancel">إلغاء العملية والخروج</button>
       </div>
     </form>
@@ -323,7 +345,7 @@
         </div>
       </div>
       <div class="result" id="add-result" data-status="idle" role="status" aria-live="assertive">
-        <span class="result-icon" aria-hidden="true">⌖</span>
+        <span class="result-icon" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-scan"/></svg></span>
         <div class="result-text">
           <strong class="result-label">وجّه الكاميرا نحو رمز QR</strong>
           <span class="result-name">الرمز الموجود سابقاً في الملف لا يُضاف</span>
@@ -344,7 +366,7 @@
       </div>
       <div class="add-confirm">
         <div class="actions">
-          <button class="btn btn-primary" data-action="add-confirm"><span aria-hidden="true">✓</span> تأكيد الإضافة</button>
+          <button class="btn btn-primary" data-action="add-confirm"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> تأكيد الإضافة</button>
           <button class="btn btn-secondary" data-action="add-back">إعادة المسح</button>
         </div>
       </div>
@@ -379,7 +401,7 @@
       <p class="message error" id="add-save-msg" hidden></p>
       <div class="actions add-foot">
         <button class="btn btn-secondary" data-action="add-another"><span aria-hidden="true">＋</span> إضافة عنصر آخر</button>
-        <button class="btn btn-primary" id="btn-add-save" data-action="add-save"><span aria-hidden="true">💾</span> حفظ وخروج</button>
+        <button class="btn btn-primary" id="btn-add-save" data-action="add-save"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg> حفظ وخروج</button>
         <button class="btn btn-ghost btn-danger" data-action="add-cancel">إلغاء العملية والخروج</button>
       </div>
     </div>
@@ -389,7 +411,7 @@
        طريقتان للتحديد: كتابة الرمز والاسم (مطابقة مع الملف)، أو النقر على العنصر في قائمة الملف -->
   <section class="screen" id="screen-del" data-screen="del" data-mode="find" hidden>
     <header class="topbar">
-      <button class="icon-btn" data-action="del-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <button class="icon-btn" data-action="del-back" aria-label="رجوع"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
       <div class="title-wrap">
         <h1 class="title">حذف عناصر</h1>
         <p class="subtitle" id="del-subtitle"></p>
@@ -407,7 +429,7 @@
              autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next">
       <input type="text" class="search-input" id="del-name" placeholder="الاسم" aria-label="الاسم"
              autocomplete="off" enterkeyhint="search">
-      <button class="btn btn-secondary" type="submit"><span aria-hidden="true">🔍</span> بحث وتحديد</button>
+      <button class="btn btn-secondary" type="submit"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg> بحث وتحديد</button>
       <p class="message" id="del-find-msg" hidden></p>
       <p class="add-label" id="del-sel-title" hidden>العناصر المحددة (انقر لإلغاء التحديد)</p>
       <div class="sheet card del-table" id="del-sel-box" hidden>
@@ -427,7 +449,7 @@
 
     <footer class="actions">
       <button class="btn btn-primary btn-del" id="btn-del" data-action="del-confirm" disabled>
-        <span aria-hidden="true">🗑</span> <span id="btn-del-text">حذف المحدد</span>
+        <svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> <span id="btn-del-text">حذف المحدد</span>
       </button>
       <button class="btn btn-ghost" type="button" data-action="del-back">إلغاء والخروج</button>
     </footer>
@@ -439,7 +461,7 @@
     <div class="popup-box" role="dialog" aria-modal="true" aria-labelledby="popup-title">
       <header class="popup-head">
         <h2 class="popup-title" id="popup-title"></h2>
-        <button type="button" class="icon-btn" data-action="popup-close" aria-label="إغلاق"><span aria-hidden="true">✕</span></button>
+        <button type="button" class="icon-btn" data-action="popup-close" aria-label="إغلاق"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
       </header>
       <div class="sheet popup-list" id="popup-list"></div>
     </div>
@@ -452,11 +474,11 @@
       <h2 class="popup-title" id="room-menu-title"></h2>
       <p class="hint" id="room-menu-file"></p>
       <button type="button" class="btn btn-secondary" data-menu="rename">
-        <span aria-hidden="true">✎</span> تعديل اسم الغرفة
+        <svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg> تعديل اسم الغرفة
       </button>
       <!-- label وليس زر: فتح اختيار الملف يجب أن يكون بضغطة مباشرة حتى يعمل في الآيفون -->
       <label class="btn btn-secondary" for="replace-input">
-        <span aria-hidden="true">📂</span> استبدال الملف
+        <svg class="ic" aria-hidden="true"><use href="#i-folder-open"/></svg> استبدال الملف
       </label>
       <input type="file" id="replace-input" class="visually-hidden"
              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream">
@@ -465,7 +487,7 @@
         <span aria-hidden="true">＋</span> إضافة عناصر جديدة للملف
       </button>
       <button type="button" class="btn btn-secondary btn-danger" data-menu="del-items" id="menu-del-items" hidden>
-        <span aria-hidden="true">🗑</span> حذف عناصر من الملف
+        <svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> حذف عناصر من الملف
       </button>
       <button type="button" class="btn btn-ghost" data-menu="close">إلغاء</button>
     </div>
@@ -501,7 +523,7 @@
   <!-- ========== شاشة النتائج ========== -->
   <section class="screen" id="screen-results" data-screen="results" hidden>
     <header class="topbar">
-      <button class="icon-btn" data-action="results-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <button class="icon-btn" data-action="results-back" aria-label="رجوع"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
       <h1 class="title">النتائج</h1>
       <button class="theme-toggle" type="button" data-action="toggle-theme" role="switch" aria-checked="false" aria-label="الوضع الليلي">
         <span class="theme-knob" aria-hidden="true">
@@ -519,7 +541,7 @@
       </div>
 
       <button class="btn btn-secondary" data-action="open-match">
-        <span aria-hidden="true">📋</span> صفحة المطابقة
+        <svg class="ic" aria-hidden="true"><use href="#i-list"/></svg> صفحة المطابقة
       </button>
 
       <div class="tabs" role="tablist">
@@ -561,7 +583,7 @@
   <!-- ========== صفحة المطابقة: كل عناصر الملف بترتيبها الأصلي مع حالة المسح ========== -->
   <section class="screen" id="screen-match" data-screen="match" hidden>
     <header class="topbar">
-      <button class="icon-btn" data-action="match-back" aria-label="رجوع"><span aria-hidden="true">→</span></button>
+      <button class="icon-btn" data-action="match-back" aria-label="رجوع"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg></button>
       <div class="title-wrap">
         <h1 class="title">صفحة المطابقة</h1>
         <p class="subtitle" id="match-subtitle"></p>

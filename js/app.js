@@ -26,6 +26,29 @@ function fix(text) {
   return /[A-Za-z0-9]/.test(s) ? s.replace(LTR_RUN, (m) => LRI + m + PDI) : s;
 }
 
+/* ===== الأيقونات =====
+   أيقونات SVG من الـ sprite في index.html (بدل الإيموجي) حتى تظهر بنفس الشكل على كل الهواتف */
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function icon(name) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'ic');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', `#i-${name}`);
+  use.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', `#i-${name}`);   // iOS القديم
+  svg.append(use);
+  return svg;
+}
+
+// نص الحالة كما يُكتب في ملف Excel ("✓ مطابق") يُعرض بأيقونة بدل الرمز
+function setStatusText(node, text) {
+  const s = String(text ?? '');
+  const m = s.match(/^\s*✓\s*/);
+  if (m) node.replaceChildren(icon('check'), ' ', fix(s.slice(m[0].length)));
+  else node.textContent = fix(s);
+  return node;
+}
+
 /* ===== التنقل بين الشاشات ===== */
 let current = 'mode';
 
@@ -487,7 +510,7 @@ async function persistTree() {
 }
 
 // عنصر قائمة كالمجلد: زر فتح + زر تعديل الاسم + زر حذف
-function folderItem(icon, name, meta, onOpen, onRename, onDelete) {
+function folderItem(iconName, name, meta, onOpen, onRename, onDelete) {
   const li = document.createElement('li');
   li.className = 'folder';
 
@@ -495,20 +518,20 @@ function folderItem(icon, name, meta, onOpen, onRename, onDelete) {
   open.className = 'folder-open';
   open.innerHTML = '<span class="folder-icon" aria-hidden="true"></span>'
     + '<span class="folder-text"><span class="folder-name"></span><span class="folder-meta"></span></span>';
-  $('.folder-icon', open).textContent = fix(icon);
+  $('.folder-icon', open).append(icon(iconName));
   $('.folder-name', open).textContent = fix(name);
   $('.folder-meta', open).textContent = fix(meta);
   open.addEventListener('click', onOpen);
 
-  const tool = (label, text, fn) => {
+  const tool = (label, iconId, fn) => {
     const b = document.createElement('button');
     b.className = 'folder-tool';
     b.setAttribute('aria-label', `${label} ${name}`);
-    b.textContent = fix(text);
+    b.append(icon(iconId));
     b.addEventListener('click', fn);
     return b;
   };
-  li.append(open, tool('تعديل', '✎', onRename), tool('حذف', '🗑', onDelete));
+  li.append(open, tool('تعديل', 'edit', onRename), tool('حذف', 'trash', onDelete));
   li.dataset.key = searchKey(name);   // للبحث
   return li;
 }
@@ -611,7 +634,7 @@ function renderDepts() {
   if (!tree.depts.length) return ul.replaceChildren(emptyItem('لا توجد دوائر بعد، أضف دائرة من الأسفل'));
 
   ul.replaceChildren(...tree.depts.map((d) => folderItem(
-    '📁', d.name, `${d.rooms.length} غرفة`,
+    'folder', d.name, `${d.rooms.length} غرفة`,
     () => openRooms(d),
     async () => {
       const name = askName('اسم الدائرة', d.name);
@@ -660,7 +683,7 @@ function renderRooms() {
   if (!dept.rooms.length) return ul.replaceChildren(emptyItem('لا توجد غرف بعد، أضف غرفة من الأسفل'));
 
   const items = dept.rooms.map((r) => folderItem(
-    '🚪', r.name, 'لا يوجد ملف',
+    'door', r.name, 'لا يوجد ملف',
     () => openRoom(r),
     () => openRoomMenu(dept, r),
     async () => {
@@ -695,7 +718,7 @@ function renderRooms() {
       const meta = $('.folder-meta', items[i]);
       const m = s.matchedRows.length;
       const done = !!s.total && m >= s.total;
-      meta.textContent = fix(`${done ? '✓ مكتمل · ' : ''}${s.fileName} · مطابق ${m}${s.total ? '/' + s.total : ''}`
+      setStatusText(meta, `${done ? '✓ مكتمل · ' : ''}${s.fileName} · مطابق ${m}${s.total ? '/' + s.total : ''}`
         + (s.unregistered.length ? ` · غير مطابق ${s.unregistered.length}` : ''));
       items[i].classList.toggle('done', done);
     } catch (err) {
@@ -848,7 +871,7 @@ function setAddStep(step) {
 
 function setAddCard(status, label = 'وجّه الكاميرا نحو رمز QR', detail = 'الرمز الموجود سابقاً في الملف لا يُضاف', code = '') {
   addCard.dataset.status = status;
-  $('.result-icon', addCard).textContent = status === 'bad' ? '✕' : '⌖';
+  $('.result-icon', addCard).replaceChildren(icon(status === 'bad' ? 'x' : 'scan'));
   $('.result-label', addCard).textContent = fix(label);
   $('.result-name', addCard).textContent = fix(detail);
   $('.result-code', addCard).textContent = fix(code);
@@ -1022,7 +1045,7 @@ async function saveAddItems() {
   } finally {
     a.saving = false;
     addSaveBtn.disabled = false;
-    addSaveBtn.innerHTML = '<span aria-hidden="true">💾</span> حفظ وخروج';
+    addSaveBtn.replaceChildren(icon('save'), ' حفظ وخروج');
   }
 }
 
@@ -1366,14 +1389,14 @@ function itemName(row) {
 }
 
 const CARD = {
-  idle: { icon: '⌖', label: 'وجّه الكاميرا نحو رمز QR' },
-  ok:   { icon: '✓', label: 'مطابق' },
-  warn: { icon: '!', label: 'ممسوح سابقاً' },
-  bad:  { icon: '✕', label: 'غير مطابق' },
-  other: { icon: '✕', label: 'غير مطابق · في غرفة أخرى' },
-  info: { icon: '↶', label: 'تم التراجع' },
-  free: { icon: '✓', label: 'تمت القراءة' },
-  done: { icon: '✓', label: 'اكتمل المسح' },
+  idle: { icon: 'scan', label: 'وجّه الكاميرا نحو رمز QR' },
+  ok:   { icon: 'check', label: 'مطابق' },
+  warn: { icon: 'alert', label: 'ممسوح سابقاً' },
+  bad:  { icon: 'x', label: 'غير مطابق' },
+  other: { icon: 'x', label: 'غير مطابق · في غرفة أخرى' },
+  info: { icon: 'undo', label: 'تم التراجع' },
+  free: { icon: 'check', label: 'تمت القراءة' },
+  done: { icon: 'check', label: 'اكتمل المسح' },
 };
 
 // يعرض حالة في بطاقة النتيجة؛ النتائج تعود للوضع الافتراضي بعد 1.5 ثانية
@@ -1381,7 +1404,7 @@ function setCard(status, detail = '', label = CARD[status].label, code = '') {
   if (status === 'idle' && isComplete()) return setCard('done', 'كل العناصر مطابقة');
   clearTimeout(cardTimer);
   card.classList.remove('fade');
-  $('.result-icon', card).textContent = fix(CARD[status].icon);
+  $('.result-icon', card).replaceChildren(icon(CARD[status].icon));
   $('.result-label', card).textContent = fix(label);
   $('.result-name', card).textContent = fix(status === 'idle' ? 'المسح يعمل تلقائياً' : detail);
   card.dataset.status = status === 'free' ? 'ok' : status;   // المسح الحر بلون المطابق
@@ -1590,7 +1613,8 @@ async function copyCode() {
     try { ok = document.execCommand('copy'); } catch { ok = false; }
     ta.remove();
   }
-  copyBtn.textContent = fix(ok ? 'تم النسخ ✓' : 'تعذّر النسخ');
+  if (ok) copyBtn.replaceChildren(icon('check'), ' تم النسخ');
+  else copyBtn.textContent = 'تعذّر النسخ';
   const copied = freeText;
   setTimeout(() => { if (freeText === copied) copyBtn.textContent = fix('نسخ الرمز'); }, 1500);
 }
@@ -1821,7 +1845,7 @@ function fillMatched(items) {
     tr.append(el('td', i + 1, 'seq'));
     tr.append(el('td', code));
     tr.append(el('td', name));
-    tr.append(el('td', '✓ مطابق', 'status'));
+    tr.append(setStatusText(el('td', undefined, 'status'), '✓ مطابق'));
     tr.append(el('td', t ? dateText(t) : ''));
     tr.append(el('td', t ? timeText(t) : ''));
     body.append(tr);
@@ -1868,7 +1892,9 @@ function fillRemaining() {
   const items = q ? remainingItems.filter((it) => it.key.includes(q)) : remainingItems;
 
   if (!items.length) {
-    box.replaceChildren(el('p', remainingItems.length ? 'لا توجد نتائج' : 'تم مسح كل المواد ✓', 'list-more'));
+    const p = el('p', remainingItems.length ? 'لا توجد نتائج' : 'تم مسح كل المواد ', 'list-more');
+    if (!remainingItems.length) p.append(icon('check'));
+    box.replaceChildren(p);
     return;
   }
 
@@ -1961,7 +1987,7 @@ function fillSheet(table, matchedSet, times) {
     cols.forEach((c) => tr.append(el('td', r.cells[c.col] || '')));
     // للصفوف غير الممسوحة نعرض ما كان في الملف أصلاً (كما في النسخة المحفوظة)
     const orig = (i) => (existing[i] ? r.cells[existing[i]] || '' : '');
-    tr.append(el('td', ok ? '✓ مطابق' : orig(0), 'added status'));
+    tr.append(setStatusText(el('td', undefined, 'added status'), ok ? '✓ مطابق' : orig(0)));
     tr.append(el('td', ok && t ? dateText(t) : orig(1), 'added'));
     tr.append(el('td', ok && t ? timeText(t) : orig(2), 'added'));
     body.append(tr);
@@ -2002,7 +2028,7 @@ function openMatch() {
     tr.insertCell().textContent = fix(r.cells[session.nameCol] || '');
     const status = tr.insertCell();
     status.className = 'status';
-    status.textContent = fix(ok ? '✓ مطابق' : 'لم يُمسح');
+    setStatusText(status, ok ? '✓ مطابق' : 'لم يُمسح');
   });
 
   $('#sheet-match').replaceChildren(tbl);
