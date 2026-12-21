@@ -166,17 +166,6 @@
     <main class="content">
       <input type="search" class="search-input" id="room-search" placeholder="ابحث عن غرفة" aria-label="بحث في الغرف"
              autocomplete="off" enterkeyhint="search">
-      <label class="btn btn-file" id="folder-label" for="folder-input">
-        <svg class="ic" aria-hidden="true"><use href="#i-folder-open"/></svg> رفع فولدر الغرف
-      </label>
-      <input type="file" id="folder-input" class="visually-hidden" webkitdirectory multiple>
-      <!-- بديل للهواتف التي لا تدعم اختيار مجلد (آيفون قبل iOS 18.4) ولا يمكن كشفها برمجياً -->
-      <label class="btn btn-secondary btn-two-line" id="files-label" for="files-input">
-        <span>أو اختيار عدة ملفات Excel معاً</span>
-        <small>لكل ملف Excel تُنشأ غرفة باسم الملف</small>
-      </label>
-      <input type="file" id="files-input" class="visually-hidden" multiple
-             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream">
       <p class="message" id="rooms-message" role="status" hidden></p>
       <p class="hint select-hint" hidden>اضغط مطولاً على غرفة لتحديدها ومشاركة ملفاتها</p>
       <p class="message share-message" role="status" hidden></p>
@@ -562,6 +551,32 @@
         <svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> حذف عناصر من الملف
       </button>
       <button type="button" class="btn btn-ghost" data-menu="close">إلغاء</button>
+    </div>
+  </div>
+
+  <!-- ========== زر + في شاشة الغرف: طريقة إضافة الغرف ========== -->
+  <div class="popup" id="add-room-menu" hidden>
+    <div class="popup-backdrop" data-addroom="close"></div>
+    <div class="popup-box menu-box" role="dialog" aria-modal="true" aria-labelledby="add-room-title">
+      <h2 class="popup-title" id="add-room-title">إضافة غرف</h2>
+      <!-- label وليس زر: فتح اختيار الملفات يجب أن يكون بضغطة مباشرة حتى يعمل في الآيفون -->
+      <label class="btn btn-secondary btn-two-line" id="folder-label" for="folder-input" data-addroom="pick">
+        <span><svg class="ic" aria-hidden="true"><use href="#i-folder-open"/></svg> رفع فولدر الغرف</span>
+        <small>غرفة لكل ملف Excel في الفولدر</small>
+      </label>
+      <input type="file" id="folder-input" class="visually-hidden" webkitdirectory multiple>
+      <!-- بديل للهواتف التي لا تدعم اختيار مجلد (آيفون قبل iOS 18.4) ولا يمكن كشفها برمجياً -->
+      <label class="btn btn-secondary btn-two-line" id="files-label" for="files-input" data-addroom="pick">
+        <span><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg> اختيار عدة ملفات Excel معاً</span>
+        <small>لكل ملف Excel تُنشأ غرفة باسم الملف</small>
+      </label>
+      <input type="file" id="files-input" class="visually-hidden" multiple
+             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream">
+      <button type="button" class="btn btn-secondary btn-two-line" data-addroom="empty">
+        <span><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> إنشاء غرفة فقط</span>
+        <small>غرفة فارغة باسم تكتبه، وتختار ملفها لاحقاً</small>
+      </button>
+      <button type="button" class="btn btn-ghost" data-addroom="close">إلغاء</button>
     </div>
   </div>
 

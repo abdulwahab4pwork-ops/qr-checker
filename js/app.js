@@ -62,6 +62,7 @@ function show(name) {
   closeRoomMenu();
   closeShareMenu();
   closeNameDialog();
+  closeAddRoomMenu();
   closeConfirm(false);
   if (name !== 'depts') deptSel.clear();
   if (name !== 'rooms') roomSel.clear();
@@ -103,6 +104,7 @@ window.addEventListener('popstate', () => {
   if (!roomMenu.hidden) { closeRoomMenu(); return syncHistory(); }
   if (!shareMenu.hidden) { closeShareMenu(); return syncHistory(); }
   if (!nameDialog.hidden) { closeNameDialog(); return syncHistory(); }
+  if (!addRoomMenu.hidden) { closeAddRoomMenu(); return syncHistory(); }
   if (selectionOf()?.size) { selectionOf().clear(); return syncHistory(); }   // الرجوع يلغي التحديد
   if (popupKind) { closePopup(); return syncHistory(); }   // الرجوع يغلق القائمة المنبثقة أولاً
   goBack();
@@ -964,7 +966,7 @@ function renderRooms() {
   const ul = $('#room-list');
   roomSearch.hidden = !dept.rooms.length;
   if (!dept.rooms.length) {
-    ul.replaceChildren(emptyItem('لا توجد غرف بعد، اضغط + لإضافة غرفة'));
+    ul.replaceChildren(emptyItem('لا توجد غرف بعد، اضغط + لرفع ملفات الغرف أو إنشاء غرفة'));
     return roomSel.attach([]);
   }
 
@@ -1589,14 +1591,14 @@ async function importFolder(list) {
   if (!files.length) return showMessage('لم أجد ملفات Excel فيما اخترته', true, msg);
 
   const dept = ctx.dept;
-  const locked = $$('#screen-rooms .topbar, #screen-rooms .actions, #screen-rooms .content > label, #screen-rooms .content > input, #room-list');
+  const locked = $$('#screen-rooms .topbar, #screen-rooms .actions, #screen-rooms .fab, #room-list');
   const skipped = [];
   const failed = [];
   let added = 0;
 
   importing = true;
   locked.forEach((el) => { el.setAttribute('inert', ''); });
-  $('#folder-label').classList.add('busy');
+  $('#screen-rooms .fab').classList.add('busy');
   try {
     // ملف بعد ملف حتى لا تمتلئ ذاكرة الهاتف
     for (const [i, file] of files.entries()) {
@@ -1612,7 +1614,7 @@ async function importFolder(list) {
   } finally {
     importing = false;
     locked.forEach((el) => { el.removeAttribute('inert'); });
-    $('#folder-label').classList.remove('busy');
+    $('#screen-rooms .fab').classList.remove('busy');
   }
   if (added) {
     navigator.storage?.persist?.().catch(() => {});
@@ -1678,6 +1680,31 @@ function addDept() {
     renderDepts();
   });
 }
+
+/* زر + في شاشة الغرف: قائمة برفع فولدر، أو عدة ملفات، أو إنشاء غرفة فارغة */
+const addRoomMenu = $('#add-room-menu');
+
+function openAddRoomMenu() {
+  if (!ctx.dept || importing) return;
+  addRoomMenu.hidden = false;
+  document.body.classList.add('popup-open');
+}
+
+function closeAddRoomMenu() {
+  if (addRoomMenu.hidden) return;
+  addRoomMenu.hidden = true;
+  if (!popupKind && !confirmDone && nameDialog.hidden) document.body.classList.remove('popup-open');
+}
+
+addRoomMenu.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-addroom]');
+  if (!b) return;
+  const what = b.dataset.addroom;
+  // الاختيار من الملفات: نغلق القائمة بعد أن يفتح الـ label نافذة الاختيار (السلوك الافتراضي للضغطة)
+  if (what === 'pick') return setTimeout(closeAddRoomMenu, 0);
+  closeAddRoomMenu();
+  if (what === 'empty') addRoom();
+});
 
 function addRoom() {
   const dept = ctx.dept;
@@ -2707,7 +2734,7 @@ const actions = {
   'mode-free': enterFree,
   backup,
   'add-dept': addDept,
-  'add-room': addRoom,
+  'add-room': openAddRoomMenu,
   'select-cancel': () => selectionOf()?.clear(),
   'share-selected': () => selectionOf()?.share(),
   'free-back': () => show('mode'),
