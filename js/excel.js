@@ -413,8 +413,8 @@ export async function buildMatched(items) {
  * مشاركة الملف (الأفضل في iOS للحفظ في "الملفات")، وإذا لم تتوفر فتنزيل مباشر.
  * يعيد 'shared' | 'downloaded' | 'cancelled'
  */
-export async function shareOrDownload(buffer, fileName) {
-  const file = new File([buffer], fileName, { type: XLSX_MIME });
+export async function shareOrDownload(buffer, fileName, type = XLSX_MIME) {
+  const file = new File([buffer], fileName, { type });
 
   if (navigator.canShare?.({ files: [file] })) {
     try {

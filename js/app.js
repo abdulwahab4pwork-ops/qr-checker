@@ -10,6 +10,9 @@ import {
   state, startSession, saveSession, loadSession, peekSession, clearSession, loadTree, saveTree,
 } from './store.js';
 import { loadOtherRooms, refreshDeptFile, removeDeptFile, roomsText } from './dept.js';
+import {
+  buildBackup, readBackup, restoreBackup, backupFileName, currentSummary, summaryText, isEmpty, BACKUP_MIME,
+} from './backup.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -51,6 +54,7 @@ function setStatusText(node, text) {
 
 /* ===== التنقل بين الشاشات ===== */
 let current = 'mode';
+let backupReady = null;   // نسخة احتياطية مجهّزة تنتظر ضغطة الحفظ (انظر backup أدناه)
 
 function show(name) {
   closePopup();
@@ -59,6 +63,9 @@ function show(name) {
   // مغادرة شاشة المسح تعني إيقاف الكاميرا
   if (current === 'scan' && name !== 'scan') { stopCamera(); torchWanted = false; }
   if (current === 'add' && name !== 'add') stopCamera();
+
+  // النسخة المجهّزة قد تصبح قديمة بعد العمل في شاشات أخرى
+  if (name === 'mode' && current !== 'mode' && backupReady) resetBackup(true);
 
   $$('.screen').forEach((s) => { s.hidden = s.dataset.screen !== name; });
   current = name;
@@ -2160,6 +2167,117 @@ function selectTab(name) {
 }
 
 /* ===== ربط الأزرار ===== */
+/* ===== النسخة الاحتياطية (استبدال كامل) =====
+   الحفظ بضغطتين: الأولى تجهّز الملف وتعرض ملخصه، والثانية تفتح المشاركة
+   (iOS يرفض المشاركة إذا طال الانتظار بعد الضغطة، كما في ملفات النتائج). */
+const backupBtn = $('#btn-backup');
+const backupText = $('#btn-backup-text');
+const backupMsg = $('#backup-message');
+const restoreLabel = $('#restore-label');
+
+function backupMessage(text, kind = '') {
+  backupMsg.textContent = fix(text || '');
+  backupMsg.hidden = !text;
+  backupMsg.className = 'message' + (kind ? ' ' + kind : '');
+}
+
+function resetBackup(clearMessage = false) {
+  backupReady = null;
+  backupText.textContent = 'حفظ نسخة';
+  if (clearMessage) backupMessage('');
+}
+
+const sizeText = (bytes) => bytes < 1024 * 1024
+  ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+  : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+async function backup() {
+  if (backupBtn.classList.contains('busy')) return;
+
+  if (backupReady) {
+    const how = await shareOrDownload(backupReady.blob, backupReady.name, BACKUP_MIME);
+    if (how === 'cancelled') return;   // تبقى جاهزة ليعيد المحاولة
+    resetBackup();
+    backupMessage(how === 'shared'
+      ? 'تمت مشاركة النسخة. تأكد أنها حُفظت في مكان آمن (الملفات أو واتساب)'
+      : 'تم تنزيل النسخة إلى مجلد التنزيلات', 'success');
+    return;
+  }
+
+  backupBtn.classList.add('busy');
+  backupText.textContent = 'جاري التجهيز…';
+  backupMessage('');
+  try {
+    const { blob, summary } = await buildBackup();
+    if (isEmpty(summary)) {
+      resetBackup();
+      backupMessage('لا توجد بيانات لحفظها بعد');
+      return;
+    }
+    backupReady = { blob, name: backupFileName() };
+    backupText.textContent = 'اضغط للحفظ';
+    backupMessage(`النسخة جاهزة (${sizeText(blob.size)}): ${summaryText(summary)}`, 'success');
+  } catch (err) {
+    console.error('النسخة الاحتياطية:', err);
+    resetBackup();
+    backupMessage('تعذّر تجهيز النسخة، أعد المحاولة', 'error');
+  } finally {
+    backupBtn.classList.remove('busy');
+  }
+}
+
+$('#restore-input').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';   // لاختيار نفس الملف مرة أخرى
+  if (!file) return;
+  resetBackup(true);
+
+  restoreLabel.classList.add('busy');
+  let data;
+  try {
+    data = await readBackup(file);
+  } catch (err) {
+    console.warn('قراءة النسخة:', err);
+    backupMessage(err instanceof UserError ? err.message : 'تعذّرت قراءة الملف', 'error');
+    return;
+  } finally {
+    restoreLabel.classList.remove('busy');
+  }
+
+  let now = null;
+  try { now = await currentSummary(); } catch (err) { console.warn('ملخص البيانات الحالية:', err); }
+  const t = data.createdAt;
+  const when = t ? ` (${dateText(t)} ${timeText(t)})` : '';
+  const warn = now && !isEmpty(now)
+    ? `\n\nسيتم حذف كل البيانات الحالية في هذا الهاتف (${summaryText(now)}) واستبدالها بالنسخة. لا يمكن التراجع.`
+    : '';
+  if (!await askConfirm(`استعادة النسخة${when}؟\n${summaryText(data.summary)}${warn}`)) return;
+
+  restoreLabel.classList.add('busy');
+  try {
+    await restoreBackup(data.entries);
+  } catch (err) {
+    console.error('الاستعادة:', err);
+    restoreLabel.classList.remove('busy');
+    backupMessage(err?.name === 'QuotaExceededError'
+      ? 'لا توجد مساحة كافية في الهاتف لاستعادة النسخة، ولم يتغير شيء'
+      : 'تعذّرت الاستعادة، ولم يتغير شيء', 'error');
+    return;
+  }
+  navigator.storage?.persist?.().catch(() => {});
+  // إعادة تحميل التطبيق حتى تُقرأ البيانات الجديدة من البداية (يعمل بدون إنترنت عبر الكاش)
+  sessionStorage.setItem('restored', summaryText(data.summary));
+  location.reload();
+});
+
+{
+  const restored = sessionStorage.getItem('restored');
+  if (restored) {
+    sessionStorage.removeItem('restored');
+    backupMessage(`تمت الاستعادة: ${restored}`, 'success');
+  }
+}
+
 const actions = {
   'toggle-theme': toggleTheme,
   start: startNew,
@@ -2186,6 +2304,7 @@ const actions = {
   'mode-single': () => { ctx = { key: '', dept: null, room: null }; openHome(); },
   'mode-depts': openDepts,
   'mode-free': enterFree,
+  backup,
   'free-back': () => show('mode'),
   'copy-code': copyCode,
   'go-mode': () => show('mode'),

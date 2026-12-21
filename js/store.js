@@ -123,3 +123,38 @@ export function saveDeptFile(deptId, record) {
 export function clearDeptFile(deptId) {
   return run('readwrite', (s) => s.delete('dept:' + deptId));
 }
+
+/* ===== النسخة الاحتياطية (انظر backup.js) ===== */
+
+/** كل السجلات المحفوظة [[key, value], …] في لقطة واحدة متسقة */
+export async function dumpAll() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const s = tx.objectStore(STORE);
+    const keysReq = s.getAllKeys();
+    const valsReq = s.getAll();   // نفس ترتيب المفاتيح
+    tx.oncomplete = () => resolve(keysReq.result.map((k, i) => [k, valsReq.result[i]]));
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/** مفاتيح كل السجلات (بدون قراءة الملفات) */
+export function listKeys() {
+  return run('readonly', (s) => s.getAllKeys());
+}
+
+/** يحذف كل البيانات ويضع السجلات المعطاة بدلها، في عملية واحدة: إما تنجح كلها أو لا يتغير شيء */
+export async function replaceAll(entries) {
+  const db = await openDB();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const s = tx.objectStore(STORE);
+    s.clear();
+    for (const [k, v] of entries) s.put(v, k);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}

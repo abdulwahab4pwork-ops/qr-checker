@@ -93,6 +93,23 @@
           <span>قراءة أي رمز QR وعرض محتواه، بدون ملف</span>
         </span>
       </button>
+
+      <!-- النسخة الاحتياطية: كل الدوائر والغرف والملفات وتقدّم المسح في ملف واحد -->
+      <section class="backup" aria-labelledby="backup-title">
+        <h2 class="backup-title" id="backup-title">النسخة الاحتياطية</h2>
+        <p class="hint">احفظ كل البيانات في ملف واحد، واستعدها على هذا الهاتف أو على هاتف آخر</p>
+        <div class="actions actions-row">
+          <button type="button" class="btn btn-secondary" id="btn-backup" data-action="backup">
+            <svg class="ic" aria-hidden="true"><use href="#i-save"/></svg> <span id="btn-backup-text">حفظ نسخة</span>
+          </button>
+          <label class="btn btn-secondary" id="restore-label" for="restore-input">
+            <svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> استعادة نسخة
+          </label>
+        </div>
+        <!-- بدون accept: الامتداد .qrbak غير معروف للآيفون فقد يُعطّل الملف في نافذة الاختيار -->
+        <input type="file" id="restore-input" class="visually-hidden">
+        <p class="message" id="backup-message" role="status" hidden></p>
+      </section>
     </main>
   </section>
 
