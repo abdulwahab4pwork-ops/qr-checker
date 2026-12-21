@@ -458,6 +458,7 @@ async function showStats(saved) {
   const total = saved.total || 0;
   const matched = saved.matchedRows.length;
   const pct = total ? Math.min(100, Math.round((matched / total) * 100)) : 0;
+  $('#room-stats-title').textContent = ctx.room ? 'إحصائيات الغرفة' : 'إحصائيات الملف';
   $('#stat-file').textContent = fix(saved.fileName);
   $('#stat-total').textContent = fix(total);
   $('#stat-matched').textContent = fix(matched);
