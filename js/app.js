@@ -197,6 +197,7 @@ function showPicked(fileName, buffer, table, cols) {
   $('#row-count').textContent = fix(table.rows.length);
   fileInfo.hidden = false;
   btnDelete.hidden = false;
+  btnStart.hidden = false;   // كان مخفياً إذا وُجدت جلسة محفوظة
   showMessage('');
   updateHint();
 }
@@ -418,6 +419,7 @@ function openHome() {
   picked = null;
   fileInfo.hidden = true;
   btnStart.disabled = true;
+  btnStart.hidden = false;
   btnResume.hidden = btnRestart.hidden = true;
   btnDelete.hidden = true;
   showMessage('');
@@ -438,6 +440,8 @@ async function checkSaved() {
     if (saved?.imported && key === ctx.key) return await showImported(key);
     if (saved && key === ctx.key) {
       btnResume.hidden = btnRestart.hidden = false;
+      // "ابدأ المسح" لا عمل له هنا حتى يُختار ملف جديد (يظهر عندها في showPicked)
+      if (!picked) btnStart.hidden = true;
       btnResume.textContent = fix(`متابعة الجلسة السابقة (${saved.fileName})`);
       btnDelete.hidden = false;
     }
