@@ -422,6 +422,7 @@ function openHome() {
   btnStart.hidden = false;
   btnResume.hidden = btnRestart.hidden = true;
   setFileLabel(false);
+  $('#room-stats').hidden = true;
   btnDelete.hidden = true;
   showMessage('');
 
@@ -440,6 +441,39 @@ function setFileLabel(hasFile) {
     : 'اختيار ملف Excel');
 }
 
+/* ===== إحصائيات الغرفة (جلسة بدأ مسحها مرة على الأقل) =====
+   العناصر في الملف · المطابقة (مع نسبة التقدم) · الممسوحة وليست في الملف · ومنها التابعة لغرف أخرى */
+async function showStats(saved) {
+  const key = ctx.key;
+  const total = saved.total || 0;
+  const matched = saved.matchedRows.length;
+  const pct = total ? Math.min(100, Math.round((matched / total) * 100)) : 0;
+  $('#stat-file').textContent = fix(saved.fileName);
+  $('#stat-total').textContent = fix(total);
+  $('#stat-matched').textContent = fix(matched);
+  $('#stat-matched-bar').style.width = pct + '%';
+  $('#stat-matched-pct').textContent = fix(total ? `${pct}% · متبقي ${Math.max(0, total - matched)}` : '');
+  $('#stat-unreg').textContent = fix(saved.unregistered.length);
+  $('#room-stats').classList.toggle('complete', !!total && matched >= total);
+
+  // التابعة لغرف أخرى: فقط داخل دائرة (تحتاج فهرس باقي غرفها)
+  const otherCard = $('#stat-other-card');
+  otherCard.hidden = !ctx.room;
+  $('#room-stats').hidden = false;
+  if (!ctx.room) return;
+  const out = $('#stat-other');
+  if (!saved.unregistered.length) { out.textContent = fix(0); return; }
+  out.textContent = '…';
+  try {
+    const index = await loadOtherRooms(ctx.dept, ctx.room.id);
+    if (key !== ctx.key || current !== 'home') return;
+    out.textContent = fix(saved.unregistered.filter((u) => index.has(u.code)).length);
+  } catch (err) {
+    console.error('ملف الدائرة:', err);
+    if (key === ctx.key) out.textContent = '—';
+  }
+}
+
 // إظهار زر المتابعة إذا وُجدت جلسة محفوظة للسياق الحالي
 async function checkSaved() {
   const key = ctx.key;
@@ -449,6 +483,7 @@ async function checkSaved() {
     if (saved?.imported && key === ctx.key) return await showImported(key);
     if (saved && key === ctx.key) {
       btnResume.hidden = btnRestart.hidden = false;
+      showStats(saved);
       // "ابدأ المسح" لا عمل له هنا حتى يُختار ملف جديد (يظهر عندها في showPicked)
       if (!picked) btnStart.hidden = true;
       btnResume.textContent = fix(`متابعة الجلسة السابقة (${saved.fileName})`);

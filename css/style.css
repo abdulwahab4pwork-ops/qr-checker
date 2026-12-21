@@ -1227,3 +1227,81 @@ body:has(#undo-toast:not([hidden])) .fab { bottom: calc(env(safe-area-inset-bott
 
 /* نص زر اختيار الملف قد يطول (استبدال ملف الغرفة) فيلتف على سطرين في الوسط */
 #file-label-text { text-align: center; }
+
+/* ===== إحصائيات الغرفة في شاشة الملف ===== */
+.room-stats { display: flex; flex-direction: column; gap: 10px; }
+.room-stats-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.room-stats-title { margin: 0; font-size: 16px; font-weight: 700; }
+.room-stats-file {
+  min-width: 0;
+  color: var(--text-soft); font-size: 13px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* بدون بطاقة الغرف الأخرى (وضع الملف الواحد): بطاقة غير الموجودة بعرض كامل */
+.stat-grid:has(#stat-other-card[hidden]) .stat-card[data-tone="bad"] { grid-column: 1 / -1; }
+
+.stat-card {
+  --tone: var(--accent);
+  --tone-bg: var(--primary-soft);
+  position: relative;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  min-width: 0;
+  padding: 14px 14px 12px;
+  background: var(--glass, var(--surface));
+  border: 1px solid var(--glass-border, var(--border));
+  border-radius: var(--radius);
+  box-shadow: var(--glass-edge, none), var(--shadow);
+  overflow: hidden;
+}
+/* لمسة لون خفيفة في زاوية البطاقة */
+.stat-card::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(120% 90% at 100% 0%, var(--tone-bg), transparent 60%);
+  pointer-events: none;
+}
+.stat-card > * { position: relative; }
+.stat-card[data-tone="info"] { --tone: var(--primary); --tone-bg: var(--primary-soft); }
+.stat-card[data-tone="ok"]   { --tone: var(--ok);   --tone-bg: var(--ok-bg); }
+.stat-card[data-tone="bad"]  { --tone: var(--bad);  --tone-bg: var(--bad-bg); }
+.stat-card[data-tone="warn"] { --tone: var(--warn); --tone-bg: var(--warn-bg); }
+
+.stat-icon {
+  display: grid; place-items: center;
+  width: 34px; height: 34px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: var(--tone-bg);
+  color: var(--tone);
+}
+.stat-icon .ic { width: 19px; height: 19px; stroke-width: 2.2; }
+.stat-num {
+  font-size: 30px; font-weight: 800; line-height: 1.1;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.stat-label { color: var(--text-soft); font-size: 13.5px; line-height: 1.35; }
+.stat-sub { color: var(--text-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* شريط تقدّم المطابقة */
+.stat-bar {
+  display: block;
+  width: 100%; height: 6px;
+  margin-top: 8px;
+  border-radius: 99px;
+  background: var(--tone-bg);
+  overflow: hidden;
+}
+.stat-bar i {
+  display: block;
+  height: 100%; width: 0;
+  border-radius: inherit;
+  background: var(--tone);
+  transition: width 0.5s ease;
+}
+@media (prefers-reduced-motion: reduce) { .stat-bar i { transition: none; } }
+
+/* اكتمل مسح كل العناصر */
+.room-stats.complete .stat-card[data-tone="ok"] { border-color: var(--ok); }

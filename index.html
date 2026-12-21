@@ -220,6 +220,38 @@
       <input type="file" id="file-input" class="visually-hidden"
              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream">
 
+      <!-- إحصائيات الغرفة: تظهر إذا بدأ المسح فيها مرة على الأقل -->
+      <section class="room-stats" id="room-stats" aria-labelledby="room-stats-title" hidden>
+        <div class="room-stats-head">
+          <h2 class="room-stats-title" id="room-stats-title">إحصائيات الغرفة</h2>
+          <span class="room-stats-file" id="stat-file"></span>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card" data-tone="info">
+            <span class="stat-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>
+            <b class="stat-num" id="stat-total">0</b>
+            <span class="stat-label">عدد العناصر في الملف</span>
+          </div>
+          <div class="stat-card" data-tone="ok">
+            <span class="stat-icon"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span>
+            <b class="stat-num" id="stat-matched">0</b>
+            <span class="stat-label">العناصر المطابقة</span>
+            <span class="stat-bar" aria-hidden="true"><i id="stat-matched-bar"></i></span>
+            <span class="stat-sub" id="stat-matched-pct"></span>
+          </div>
+          <div class="stat-card" data-tone="bad">
+            <span class="stat-icon"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></span>
+            <b class="stat-num" id="stat-unreg">0</b>
+            <span class="stat-label">ممسوحة وليست في الملف</span>
+          </div>
+          <div class="stat-card" data-tone="warn" id="stat-other-card">
+            <span class="stat-icon"><svg class="ic" aria-hidden="true"><use href="#i-door"/></svg></span>
+            <b class="stat-num" id="stat-other">…</b>
+            <span class="stat-label">منها تابعة لغرف أخرى</span>
+          </div>
+        </div>
+      </section>
+
       <!-- تظهر بعد اختيار الملف -->
       <div class="card" id="file-info" hidden>
         <p class="file-name"><span id="file-name">—</span> · <span id="row-count">0</span> صف</p>
