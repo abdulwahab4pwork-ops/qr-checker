@@ -437,12 +437,12 @@ function openHome() {
   checkSaved();
 }
 
-// نص زر اختيار الملف: في غرفة لها ملف محفوظ يصبح استبدالاً له
+// نص زر اختيار الملف: عند وجود ملف محفوظ (غرفة أو ملف واحد) يصبح استبدالاً له
 // وعند وجود ملف محفوظ (غرفة أو ملف واحد) يُنقل الزر إلى الأسفل تحت "البدء بجلسة جديدة"
 function setFileLabel(hasFile) {
-  $('#file-label-text').textContent = fix(hasFile && ctx.room
-    ? 'استبدال ملف الـ Excel الخاص بهذه الغرفة'
-    : 'اختيار ملف Excel');
+  $('#file-label-text').textContent = fix(!hasFile ? 'اختيار ملف Excel'
+    : ctx.room ? 'استبدال ملف الـ Excel الخاص بهذه الغرفة'
+    : 'استبدال ملف Excel');
   if (hasFile) btnRestart.after(fileLabel);
   else $('#screen-home .content').prepend(fileLabel);
 }
