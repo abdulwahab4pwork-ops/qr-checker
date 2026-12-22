@@ -278,7 +278,7 @@ async function startNew() {
     // تنبيه قبل استبدال جلسة سابقة فيها تقدم
     const old = await peekSession(ctx.key);
     if (old && (old.matchedRows.length || old.unregistered.length)
-        && !confirm('توجد جلسة سابقة غير منتهية وسيتم استبدالها. متابعة؟')) return;
+        && !(await askConfirm('توجد جلسة سابقة غير منتهية وسيتم استبدالها. متابعة؟'))) return;
     await createSession();
   } catch (err) {
     console.error(err);
@@ -407,7 +407,7 @@ confirmBox.addEventListener('click', (e) => {
 });
 
 async function newSession() {
-  if (!confirm('سيتم حذف الجلسة الحالية من الجهاز. هل حفظت الملفات؟')) return;
+  if (!(await askConfirm('سيتم حذف الجلسة الحالية من الجهاز. هل حفظت الملفات؟'))) return;
   await clearSession(ctx.key);
   state.session = state.table = state.index = state.rows = null;
   files = {};
@@ -536,7 +536,7 @@ async function deleteFile() {
   const progress = saved && (saved.matchedRows.length || saved.unregistered.length)
     ? '\nسيتم حذف تقدّم المسح المحفوظ أيضاً، تأكد من حفظ النتائج أولاً.'
     : '';
-  if (!confirm(fix(`حذف الملف "${name}" من التطبيق؟${progress}`))) return;
+  if (!(await askConfirm(`حذف الملف "${name}" من التطبيق؟${progress}`))) return;
 
   // نسخة للتراجع: الجلسة مع الملف، والملف المختار وأعمدته (إن لم يُبدأ مسحه بعد)
   const where = ctx;
@@ -725,7 +725,7 @@ function renderDepts() {
     },
     async () => {
       const extra = d.rooms.length ? ` وكل غرفها (${d.rooms.length}) مع ملفاتها وتقدّم المسح` : '';
-      if (!confirm(fix(`حذف دائرة "${d.name}"${extra}؟`))) return;
+      if (!(await askConfirm(`حذف دائرة "${d.name}"${extra}؟`))) return;
       // نسخة للتراجع: الدائرة ومكانها وجلسات غرفها مع ملفاتها
       const at = tree.depts.indexOf(d);
       const sessions = await Promise.all(d.rooms.map((r) => loadSession(r.id).catch(() => null)));
@@ -975,7 +975,7 @@ function renderRooms() {
     () => (roomSel.size ? roomSel.toggle(r.id) : openRoom(r)),
     () => openRoomMenu(dept, r),
     async () => {
-      if (!confirm(fix(`حذف غرفة "${r.name}" مع ملفها وتقدّم المسح؟`))) return;
+      if (!(await askConfirm(`حذف غرفة "${r.name}" مع ملفها وتقدّم المسح؟`))) return;
       // نسخة للتراجع: الغرفة ومكانها وجلستها مع ملفها
       const at = dept.rooms.indexOf(r);
       const saved = await loadSession(r.id).catch(() => null);
